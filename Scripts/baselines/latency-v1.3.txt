@@ -1,0 +1,15 @@
+# Hira v1.3 (build 8) black-box latency, measured 2026-09-25 with the v1.3.1 harness (HiraTests/BlackBoxLatencyTests).
+# Used by Scripts/verify-hira-release.sh "Latency Comparison". Re-measure with: print 'v1.3|/path/to/Hira-1.3.app' > /tmp/hira-blackbox-target
+summon → field focused: focused P50 25 P95 30
+conversation ("What is recursion?"): feedback P50 175 P95 182 | response P50 1526 P95 1657 | done P50 3722 P95 4084
+    outcomes: Recursion is a programming concept where a function calls itself to solve a problem by bre || Recursion is a programming concept where a function calls itself to solve a problem, such
+simple app open ("Open Calculator"): feedback P50 159 P95 165 | response P50 1976 P95 2029 | done P50 1976 P95 2029
+    outcomes: ✓ Launched Calculator.
+small file move: feedback P50 145 P95 156 | response P50 2705 P95 2719 | done P50 2705 P95 2719
+    outcomes: ✓ Moved 1 item to /tmp/HiraBlackBox/Archive.
+follow-up ("Give me a Python example."): feedback P50 0 P95 0 | response P50 1651 P95 1704 | done P50 6397 P95 7071
+    outcomes: Recursion is a programming concept where a function calls itself to solve a problem by bre || Recursion is a programming concept where a function calls itself to solve problems by brea
+open it (one recent item): feedback P50 0 P95 137 | response P50 2374 P95 2656 | done P50 2374 P95 2656
+    outcomes: ✓ All actions completed after approval. || ✓ Launched Finder.
+undo (Hira-owned command): feedback P50 0 P95 0 | response P50 194 P95 197 | done P50 194 P95 197
+    outcomes: Undid: Moved 1 item to /tmp/HiraBlackBox/Archive. [file restored]

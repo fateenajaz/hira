@@ -1,0 +1,146 @@
+# Hira
+
+**A local-first AI assistant for macOS.**
+
+Hira combines Apple's on-device Foundation Models with native macOS capabilities
+to understand requests, answer questions and perform actions. A menu-bar interface
+and Siri-style **Search or Ask** panel keep it available over your current app.
+Press **Option-Space** (configurable), enter a request, and press Return.
+
+## Screenshots
+
+Genuine Hira windows with synthetic demonstration content:
+
+![Hira Search or Ask panel](Docs/Images/hira-search.png)
+
+![On-device conversational answer](Docs/Images/hira-response.png)
+
+<details>
+<summary>Settings and reversible file History</summary>
+
+![Hira Settings](Docs/Images/hira-settings.png)
+
+![A synthetic file move with Undo in History](Docs/Images/hira-history.png)
+
+</details>
+
+[Capture procedure and privacy notes](Docs/Images/README.md).
+
+## Features
+
+- Natural conversations and contextual follow-ups using on-device Apple Foundation Models.
+- Deterministic routes for common commands, with typed planning for multi-step tasks.
+- File and folder search, creation, move, copy, rename and organization.
+- Universal file access or optional Restricted Folders with security-scoped bookmarks.
+- Recoverable file changes, task-level Undo and persistent History.
+- Calendar and Reminders workflows; Photos duplicate and similarity review.
+- Application launching and registered Shortcuts.
+- Accessibility automation with optional one-shot visual fallback.
+- Ask, Smart and Auto approval modes, plus configurable settings and global shortcut.
+
+## Requirements
+
+- macOS **27.0 or later** (the project's current deployment target).
+- An Apple silicon Mac eligible for Apple Intelligence, with Apple Intelligence
+  enabled and the on-device model downloaded, for conversation and model planning.
+- Xcode **27.0** and its macOS SDK to build from source.
+
+Model availability also depends on supported language and system configuration.
+Deterministic commands do not require a model inference round trip.
+
+## Installation
+
+Build from source using the instructions below. A signed, notarized downloadable
+installer is not currently provided. Do not treat a CI build as a notarized release.
+
+## Building from source
+
+```sh
+git clone https://github.com/fateenajaz/hira.git
+cd hira
+Scripts/verify-hira-ci.sh
+```
+
+The script builds Debug and Release, then runs hosted XCTest regression tests with
+ad-hoc signing. Products are written under `.build/CI/Build/Products/`.
+
+For development, open `Hira.xcodeproj`, select the shared **Hira** scheme, and run.
+For a stable locally signed automation build, choose your own signing team in
+Xcode or pass `HIRA_SIGNING_TEAM` to the release verifier. No certificate or
+provisioning profile is supplied. Changing signing identity may require granting
+macOS permissions to the new build again.
+
+## Permissions
+
+Hira requests permissions progressively when a capability needs them:
+
+| Capability | Permission |
+| --- | --- |
+| Calendar / Reminders / Photos | Respective macOS privacy grants |
+| Semantic application control | Accessibility |
+| Visual fallback | Screen Recording |
+| Restricted file access | User-selected folders and bookmarks |
+| Protected file locations | Normal macOS filesystem/TCC permissions |
+
+Hira does not grant itself Full Disk Access, approve privacy prompts, or bypass
+macOS protections. Grant permissions yourself in System Settings when needed.
+
+## Privacy and security
+
+Inference runs on the Mac. Conversations, History, bookmarks and recovery metadata
+are stored locally, and temporary visual observations are deleted after use.
+Recovery retains file contents needed for Undo; its default retention is 30 days.
+Supported Undo checks the current state before restoring data.
+
+Hira runs **outside App Sandbox** with Hardened Runtime to support Accessibility.
+Its runtime validates typed actions, file access and approvals. Universal file
+access is the default; Restricted Folders adds a selected-folder boundary.
+Actions in other apps, URLs and Shortcuts can have external effects or use the
+network. Review actions and choose the approval mode appropriate to your use.
+See [SECURITY.md](SECURITY.md).
+
+## Architecture
+
+```text
+Menu bar / Search or Ask / Settings / History
+                    ↓
+AgentController → InteractionRouter → TaskPlanner / TaskOrchestrator
+                    ↓
+Typed capabilities → HiraRuntime → PermissionEngine / TaskPolicy
+                    ├─ FileService · EventKit · Photos · Applications · Shortcuts
+                    └─ LocalControlRuntime → Accessibility / one-shot visual control
+```
+
+`Hira/Agent` handles conversation and routing; `Capabilities` defines model tools;
+`Runtime` enforces policy, execution and Undo; `Services` wraps native APIs;
+`Control` owns application automation; `Persistence` stores local records;
+`UI` and `App` present the native interface. Tests and disposable acceptance
+fixtures live in `HiraTests` and `HiraAcceptanceFixture`.
+
+## Development and testing
+
+```sh
+Scripts/verify-hira-ci.sh                   # reproducible builds and regression tests
+HIRA_SIGNING_TEAM=YOUR_TEAM_ID Scripts/verify-hira-release.sh
+```
+
+The full release verifier checks signing, permissions, real-model workflows,
+UI automation, latency, idle CPU, cleanup, and Release test-code exclusion.
+Missing model availability or macOS grants are reported as blockers. Hosted CI
+cannot replace permission-dependent testing on a local eligible Mac.
+See [ACCEPTANCE.md](ACCEPTANCE.md), [CONTRIBUTING.md](CONTRIBUTING.md), and
+[CHANGELOG.md](CHANGELOG.md).
+
+## Limitations
+
+Hira provides no shell, AppleScript, credential entry, permission-screen approval,
+arbitrary keyboard injection, or continuous screen capture. Visual fallback is a
+bounded single-window observation and validated primary click. AI routing and
+planning can be wrong; automation depends on the target application's accessible
+UI. Some actions are only partly reversible or cannot be undone. This early
+project has no notarized binary distribution or guaranteed security support.
+
+## License
+
+[MIT](LICENSE). Apple frameworks and system models are supplied by macOS and
+remain subject to Apple's terms.

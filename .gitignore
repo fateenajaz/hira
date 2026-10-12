@@ -1,0 +1,43 @@
+# Xcode and Swift build output
+/DevelopmentProducts/
+/.build/
+/DerivedData/
+.DS_Store
+xcuserdata/
+*.xcuserstate
+*.xcresult
+*.app
+*.dmg
+*.ipa
+*.dSYM/
+*.playgroundtimelines
+*.xccheckout
+*.xcscmblueprint
+
+# Local secrets and signing materials
+.env
+.env.*
+!.env.example
+*.p12
+*.pfx
+*.mobileprovision
+*.provisionprofile
+*.key
+*.pem
+
+# Local runtime data, recovery and diagnostic output
+*.log
+*.sqlite
+*.sqlite-*
+*.store
+*.store-*
+.hira-recovery*/
+HiraVisualObservations/
+HiraCaptures/
+HiraV121Snapshots/
+HiraReleaseAcceptance/
+HiraLatency/
+/acceptance-artifacts/
+
+# Historical machine-specific verification report
+/DEV_STATUS.html

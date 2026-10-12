@@ -1,8 +1,8 @@
 # Changelog
 
-## 1.3.2 — release candidate
+## 1.3.2 — 2026-10-12
 
-The previously uncommitted development work adds:
+The first public source release includes:
 
 - Transaction-owned file recovery, configurable retention and launch reconciliation.
 - Storage measurements and recovery cleanup controls.
@@ -22,7 +22,7 @@ misread as a request to find files. Planner and refinement application targets
 pass through central entity grounding before any task effects execute. Guessed
 bundle identifiers cannot override macOS application-name lookup.
 
-This entry becomes a dated release only after the final verification passes.
+Signed local release qualification and GitHub build/test and secret-scan CI passed.
 See [Docs/ReleaseReadiness.md](Docs/ReleaseReadiness.md).
 
 ## Earlier local development

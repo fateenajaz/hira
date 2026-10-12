@@ -7,6 +7,8 @@ documentation and focused fixes. It does not add product capabilities. The last
 previous local tag was v1.3.1; the working tree is evaluated independently.
 
 The user selected MIT and authorized a separate sanitized publication repository.
+The border-beam 1.4.1 port retains its upstream copyright and full MIT permission
+notice in `THIRD_PARTY_NOTICES.md`, verified against the published package.
 The original repository, branches, tags and uncommitted development work remain
 local. Publication starts from one complete source snapshot, with contributor
 metadata that contains no private email. Historical tags are not copied.
@@ -43,11 +45,19 @@ Secret scanners have detection limits; continue reviewing contributions and repo
 | Real native workflows repeated twice | Two iterations, zero failures |
 | Genuine window capture test | Passed; four images visually inspected |
 | Workflow syntax and shell scripts | actionlint and zsh syntax checks passed |
-| Full signed release verifier | Final run in progress |
+| Full signed release verifier | Passed: all required gates, zero blockers |
+| GitHub build/test and full-history secret scan | [Passed](https://github.com/fateenajaz/hira/actions/runs/38188936447) |
 
 The portable gate intentionally does not infer live TCC/model qualification from
 skipped tests. The full signed gate separately opts into real-model and native
 permission-dependent checks. Private vulnerability reporting is enabled on GitHub.
+
+The full signed run also passed real-model planning, conversations and follow-ups,
+native file/Reminders acceptance, semantic UI and multi-app control, visual
+fallback, cancellation, external-effect protection, Release test-code and fixture
+exclusion, signing/icon checks, menu-bar typing, latency and baseline comparison.
+Maximum sampled idle CPU was 0.0%; user recovery data stayed unchanged and
+temporary visual data was empty. All fixture cleanup completed.
 
 ## Distribution
 
@@ -57,6 +67,7 @@ or claim App Store approval. The app requires macOS 27; source builds require Xc
 currently in public preview, and scans full history with a pinned Gitleaks version.
 Workflow actions are pinned to commit IDs and have read-only repository permissions.
 
-The GitHub run must pass before creating the public v1.3.2 release tag. Build/test
+The application source passed GitHub CI before creating the public v1.3.2 release
+tag. Final publication changes retain licensing notices and record this evidence. Build/test
 logs and application products remain local or in temporary CI diagnostics, outside
 the source tree committed to GitHub.

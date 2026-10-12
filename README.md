@@ -142,5 +142,6 @@ project has no notarized binary distribution or guaranteed security support.
 
 ## License
 
-[MIT](LICENSE). Apple frameworks and system models are supplied by macOS and
+[MIT](LICENSE), with retained [third-party notices](THIRD_PARTY_NOTICES.md) for the
+border-beam effect port. Apple frameworks and system models are supplied by macOS and
 remain subject to Apple's terms.

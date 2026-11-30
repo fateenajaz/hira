@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.3 — 2026-11-30
+
+- Added an Apple silicon disk image and a ready-to-run app ZIP.
+- Raised the maximum number of actionable controls and read-only elements in a UI observation while preserving focused-control priority and the model context limit.
+
 ## 1.3.2 — 2026-10-12
 
 The first public source release includes:

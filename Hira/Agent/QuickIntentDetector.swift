@@ -32,11 +32,28 @@ enum QuickIntentDetector {
         /// True when the name is an installed application (cached lookup, no model).
         var isApplication: (String) -> Bool = { _ in false }
         var now = Date()
+        var frontmostName: () -> String? = { nil }
+    }
+
+    static func isScreenDescription(_ input: String) -> Bool {
+        let text = normalized(input).lowercased().replacingOccurrences(of: "’", with: "'")
+        return ["what's on my screen", "what is on my screen", "what's on the screen", "what is on the screen",
+                "describe my screen", "describe the screen", "describe this window", "describe the current window",
+                "what am i looking at", "take a screenshot and describe it"].contains(text)
     }
 
     static func detect(_ input: String, environment: Environment = Environment()) -> QuickRoute? {
         let text = normalized(input)
         guard !text.isEmpty, text.count <= 300 else { return nil }
+        if isScreenDescription(text) {
+            return QuickRoute(action: RoutedAction(kind: .uiTask, applicationName: environment.frontmostName(), goal: text),
+                              confidence: .high)
+        }
+        let currentWindow = #/^(?:in (?:this|the current|the active) (?:app|window),?\s+)((?:click|press|focus|type|enter|select)\s+.+)$/#.ignoresCase()
+        if let match = text.wholeMatch(of: currentWindow), !isCompound(text) {
+            return QuickRoute(action: RoutedAction(kind: .uiTask, applicationName: environment.frontmostName(),
+                                                  goal: String(match.1)), confidence: .high)
+        }
         if let reminder = reminder(text, now: environment.now) { return reminder }
         // Several operations in one request are the planner's job.
         guard !isCompound(text) else { return nil }

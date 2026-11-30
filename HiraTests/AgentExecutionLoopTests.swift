@@ -298,6 +298,72 @@ final class AgentExecutionLoopTests: XCTestCase {
         XCTAssertEqual(bridge.visualClickCount, 0)
     }
 
+    func testLiveDescriptionOfSyntheticSettingsWindow() async throws {
+        guard ProcessInfo.processInfo.environment["HIRA_TEST_MODEL_RECOVERY"] == "1" else {
+            throw XCTSkip("Opt in to on-device inference")
+        }
+        let image = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Docs/Images/hira-settings.png")
+        let semantic = try await FakeUIControlBridge(changesAfterAction: false)
+            .observe(application: app(), sessionID: UUID())
+        let ocr = try await LocalVisionTextAdapter().recognizeText(in: image)
+        let visual = VisualObservation(id: UUID(), taskID: semantic.taskID, axObservationID: semantic.id,
+            targetApplication: "Fixture", bundleIdentifier: "com.example.fixture", processIdentifier: 1,
+            windowID: 1, windowTitle: nil, pixelWidth: 900, pixelHeight: 600, imageURL: image,
+            ocrItems: ocr.items, ocrTruncated: ocr.truncated, timestamp: Date(), expiresAt: Date().addingTimeInterval(60))
+        let decision = try await FoundationVisualDecisionProvider().decision(goal: "Describe this window",
+            observation: HybridUIObservation(semantic: semantic, visual: visual), previousStepResult: nil)
+        guard case .done(let description) = decision else { return XCTFail("Expected an image description") }
+        XCTAssertTrue(description.localizedCaseInsensitiveContains("settings"), description)
+    }
+
+    func testLiveLargePriorResultUsesCurrentObservation() async throws {
+        guard ProcessInfo.processInfo.environment["HIRA_TEST_MODEL_RECOVERY"] == "1" else {
+            throw XCTSkip("Opt in to on-device inference")
+        }
+        let bridge = FakeUIControlBridge(changesAfterAction: false)
+        let observation = try await bridge.observe(application: app(), sessionID: UUID())
+        let context = UIAgentStepContext(userGoal: "Press Settings", targetApplication: "Disposable",
+            observation: observation, previousStepResult: "The project window is visible. " + String(repeating: "The project was opened successfully. ", count: 4_000),
+            stepNumber: 2, maximumSteps: 12)
+        let decision = try await FoundationUIAgentDecisionProvider().decision(for: context)
+        guard case .action(let action) = decision else { return XCTFail("Expected a current control") }
+        XCTAssertEqual(action.observationID, observation.id)
+        XCTAssertEqual(action.handle, observation.elements[0].id)
+        XCTAssertTrue(bridge.performed.isEmpty)
+    }
+
+    func testVerifiedProgressRenewsDeadlineWithoutReplayingSteps() async {
+        let bridge = FakeUIControlBridge(changesAfterAction: true)
+        let provider = FakeUIDecisionProvider { context, call in
+            try await Task.sleep(for: .milliseconds(120))
+            guard call < 5 else { return .done(summary: "Finished") }
+            return .action(UIAgentAction(observationID: context.observation.id, kind: .press,
+                handle: context.observation.elements[0].id, text: nil, reason: "Advance"))
+        }
+        let loop = makeLoop(bridge, provider, timeout: 0.4)
+        let result = await loop.start(request: "Advance four times", target: app(), taskScopeApproved: true)
+        XCTAssertEqual(result.status, .completed)
+        XCTAssertEqual(bridge.performed.count, 4)
+    }
+
+    func testScreenDescriptionUsesOneCaptureAndPerformsNoActions() async {
+        let goal = "What’s on my screen?"
+        let environment = QuickIntentDetector.Environment(frontmostName: { "Disposable" })
+        XCTAssertEqual(QuickIntentDetector.detect(goal, environment: environment)?.action.applicationName, "Disposable")
+        XCTAssertEqual(QuickIntentDetector.detect("In this window, click Settings", environment: environment)?.action.goal,
+                       "click Settings")
+        let bridge = FakeUIControlBridge(changesAfterAction: false, visualReady: true)
+        let semantic = FakeUIDecisionProvider { _, _ in XCTFail("Expected direct visual inspection"); return .blocked(explanation: "") }
+        let visual = FakeMultimodalDecisionProvider { _ in .done("A window showing the project list.") }
+        let loop = makeLoop(bridge, semantic, visual: visual)
+        let result = await loop.start(request: goal, target: app(), taskScopeApproved: true)
+        XCTAssertEqual(result.summary, "A window showing the project list.")
+        XCTAssertEqual(result.actionCount, 0)
+        XCTAssertEqual(bridge.visualCaptureCount, 1)
+        XCTAssertEqual(bridge.visualDiscardCount, 1)
+    }
+
     func testVisualFallbackWithoutPermissionNeedsUserAndDoesNotCapture() async {
         let bridge = FakeUIControlBridge(changesAfterAction: true, visualReady: false)
         let provider = FakeUIDecisionProvider { _, _ in .visualFallback(reason: "Canvas has no controls") }

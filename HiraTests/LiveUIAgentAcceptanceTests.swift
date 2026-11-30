@@ -92,6 +92,24 @@ final class LiveUIAgentAcceptanceTests: XCTestCase {
         XCTAssertLessThanOrEqual(result.actionCount, 3)
     }
 
+    func testDescribeDisposableWindow() async throws {
+        guard let pid = ProcessInfo.processInfo.environment["HIRA_LIVE_TARGET_PID"].flatMap(Int32.init),
+              let running = NSRunningApplication(processIdentifier: pid),
+              running.bundleIdentifier == "com.fateen.HiraAcceptanceFixture" else {
+            throw XCTSkip("Requires a disposable Hira fixture")
+        }
+        let store = try RuntimeStore(inMemory: true)
+        let logger = ActivityLogger(store: store)
+        let control = ControlRuntime(logger: logger)
+        let target = ApplicationItem(displayName: "Hira Acceptance Fixture", bundleIdentifier: "com.fateen.HiraAcceptanceFixture",
+            isRunning: true, isFrontmost: running.isActive, processIdentifier: pid)
+        let loop = AgentExecutionLoop(control: control, decisions: FoundationUIAgentDecisionProvider(), logger: logger, store: store)
+        let result = await loop.start(request: "Describe this window", target: target, taskScopeApproved: true)
+        XCTAssertEqual(result.status, .completed, result.summary)
+        XCTAssertTrue(result.summary.localizedCaseInsensitiveContains("acceptance"), result.summary)
+        XCTAssertEqual(result.actionCount, 0)
+    }
+
     func testRealVisualCaptureOCRClickAndCleanup() async throws {
         let marker = URL(fileURLWithPath: "/tmp/hira-v09-live-visual.pid")
         let markedPID = try? String(contentsOf: marker, encoding: .utf8)

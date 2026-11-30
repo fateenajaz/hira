@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0 — 2026-12-01
+
+- Added on-demand active-window descriptions and commands targeting the current window.
+- Isolated planner repairs, reduced visual prompt size, and added context overflow recovery.
+- Renewed the UI deadline on verified progress.
+
 ## 1.3.6 — 2026-12-01
 
 The command field, accessibility label, and menu bar tooltip now say “Ask Hira”.

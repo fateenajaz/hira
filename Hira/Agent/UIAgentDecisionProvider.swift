@@ -33,7 +33,7 @@ final class FoundationUIAgentDecisionProvider: UIAgentDecisionProviding {
         Original user goal: \(ModelContextLimits.boundedText(context.userGoal, limit: ModelContextLimits.promptCharacters))
         Target application: \(context.targetApplication)
         Step: \(context.stepNumber) of \(context.maximumSteps)
-        Previous step result: \(context.previousStepResult ?? "None; this is the initial observation.")
+        Previous step result: \(ModelContextLimits.boundedText(context.previousStepResult ?? "Initial observation", limit: 400))
         Available actions: press, setText, focus
 
         Accessibility is primary. Choose visualFallback only when the goal cannot continue from any reliable
@@ -49,10 +49,10 @@ final class FoundationUIAgentDecisionProvider: UIAgentDecisionProviding {
         Latest bounded observation:
         \(context.observation.agentDescription())
         """
-        var generated = try await generate(prompt, with: makeSession())
+        var generated = try await generate(prompt, context: context)
         for _ in 0..<2 {
             guard let correction = correctionPrompt(for: generated, context: context) else { break }
-            generated = try await generate("\(prompt)\n\nCorrection required:\n\(correction)", with: makeSession())
+            generated = try await generate("\(prompt)\n\nCorrection required:\n\(correction)", context: context)
         }
         return decode(generated)
     }
@@ -61,9 +61,23 @@ final class FoundationUIAgentDecisionProvider: UIAgentDecisionProviding {
         LanguageModelSession(model: SystemLanguageModel.default, instructions: AgentInstructions.uiAgent)
     }
 
-    private func generate(_ prompt: String, with session: LanguageModelSession) async throws -> GeneratedDecision {
-        try await monitor.measure(.model, operation: "ui_reasoning_step") {
-            try await session.respond(to: prompt, generating: GeneratedDecision.self).content
+    private func generate(_ prompt: String, context: UIAgentStepContext) async throws -> GeneratedDecision {
+        let options = GenerationOptions(maximumResponseTokens: min(2_048, 384 + context.userGoal.utf8.count))
+        return try await monitor.measure(.model, operation: "ui_reasoning_step") {
+            do {
+                return try await makeSession().respond(to: prompt, generating: GeneratedDecision.self,
+                    options: options).content
+            } catch LanguageModelError.contextSizeExceeded {
+                try Task.checkCancellation()
+                // Retry reasoning only. The execution loop still validates each action against the same observation.
+                let compact = """
+                    Goal: \(context.userGoal)
+                    Previous result: \(String((context.previousStepResult ?? "").prefix(240)))
+                    Latest state: \(String(context.observation.agentDescription().prefix(1_200)))
+                    """
+                return try await makeSession().respond(to: compact, generating: GeneratedDecision.self,
+                    options: options, contextOptions: ContextOptions(includeSchemaInPrompt: false)).content
+            }
         }
     }
 

@@ -182,18 +182,23 @@ final class AgentExecutionLoop {
             }
         }
         operation = worker
-        deadline = Task { @MainActor [weak self] in
-            guard let self else { return }
-            try? await Task.sleep(for: .seconds(self.timeout))
-            guard !Task.isCancelled else { return }
-            self.cancel(status: .failed, summary: "Hira stopped because the five-minute UI task deadline was reached.")
-        }
+        resetProgressDeadline()
         let value = await worker.value
         deadline?.cancel()
         deadline = nil
         operation = nil
         result = value
         return value
+    }
+
+    private func resetProgressDeadline() {
+        deadline?.cancel()
+        deadline = Task { @MainActor [weak self] in
+            guard let self else { return }
+            try? await Task.sleep(for: .seconds(self.timeout))
+            guard !Task.isCancelled else { return }
+            self.cancel(status: .failed, summary: "Hira stopped because the UI task reached its deadline without verified progress.")
+        }
     }
 
     func resolveTaskApproval(id: UUID, approved: Bool) {
@@ -269,7 +274,11 @@ final class AgentExecutionLoop {
                 previousStepResult: previousResult, stepNumber: current.currentStep + 1,
                 maximumSteps: current.maximumSteps)
             let decision: UIAgentDecision
-            do { decision = try await decisions.decision(for: context) }
+            let inspection = QuickIntentDetector.isScreenDescription(current.userRequest)
+            do {
+                decision = inspection ? .visualFallback(reason: "You requested a description of this window.")
+                    : try await decisions.decision(for: context)
+            }
             catch { return await finishFrom(error) }
             guard !Task.isCancelled else { break }
             switch decision {
@@ -301,6 +310,16 @@ final class AgentExecutionLoop {
                 } catch {
                     await control.discardVisual(visual)
                     return await finishFrom(error)
+                }
+                if inspection {
+                    await control.discardVisual(visual)
+                    guard !Task.isCancelled else { break }
+                    switch hybridDecision {
+                    case .done(let description): return await finish(status: .completed, summary: description)
+                    case .needsUser(let question): return await finish(status: .needsUserInput, summary: question)
+                    case .blocked(let reason): return await finish(status: .blocked, summary: reason)
+                    default: return await finish(status: .blocked, summary: "A screen description can only return text.")
+                    }
                 }
                 switch hybridDecision {
                 case .semantic(let action):
@@ -563,6 +582,7 @@ final class AgentExecutionLoop {
     }
 
     private func appendTrace(_ entry: ControlTaskTraceEntry) {
+        if entry.stateChanged == true { resetProgressDeadline() }
         session?.trace.append(entry)
         if let count = session?.trace.count, count > UIAgentLimits.maximumTraceEntries {
             session?.trace.removeFirst(count - UIAgentLimits.maximumTraceEntries)

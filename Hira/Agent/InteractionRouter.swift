@@ -444,9 +444,8 @@ final class FoundationRoutingModel: RoutingModel {
         Use kind=task only for several different dependent steps.
         """
 
-    /// Longest user input sent to the router; longer requests are trimmed (the full text still goes to
-    /// the planner). Keeps the worst case inside the model's context window with room to answer.
-    static let maximumInputCharacters = 1_200
+    /// Route the complete input accepted by the command field, including trailing instructions.
+    static let maximumInputCharacters = ModelContextLimits.promptCharacters
     /// Sampling temperature for routing and answers.
     static var temperature = 0.2
     /// Tokens kept free for the structured answer itself.
@@ -490,7 +489,14 @@ final class FoundationRoutingModel: RoutingModel {
         preparedConversation = nil
         PerformanceMonitor.shared.event(.model, "conversation_session_start")
         let bounded = ModelContextLimits.boundedText(input, limit: Self.maximumInputCharacters)
-        var reply = try await stream(session, "\(context.isEmpty ? "" : context + "\n")Latest message to answer: \(bounded)")
+        var reply: String
+        do {
+            reply = try await stream(session, "\(context.isEmpty ? "" : context + "\n")Latest message to answer: \(bounded)")
+        } catch LanguageModelError.contextSizeExceeded {
+            try Task.checkCancellation()
+            let fresh = LanguageModelSession(model: .default, instructions: Self.conversationInstructions)
+            reply = try await stream(fresh, "Recent context: \(context.suffix(320))\nLatest message: \(bounded)")
+        }
         if Self.repeatsContext(reply, context: context) || Self.isDegenerate(reply) {
             // One retry with the topics only, never the reply text it copied.
             let topics = context.split(separator: "\n").filter { $0.hasPrefix("- The user said: ") }
@@ -518,15 +524,26 @@ final class FoundationRoutingModel: RoutingModel {
                                                                        maximumResponseTokens: Self.reservedResponseTokens))
         var last: GeneratedContent?
         var streamingReply = false
-        for try await snapshot in stream {
-            last = snapshot.rawContent
-            if snapshot.content.kind == .conversation, let partial = snapshot.content.reply, !partial.isEmpty {
-                streamingReply = true
-                onPartialReply(partial)
+        var route: GeneratedRoute
+        do {
+            for try await snapshot in stream {
+                last = snapshot.rawContent
+                if snapshot.content.kind == .conversation, let partial = snapshot.content.reply, !partial.isEmpty {
+                    streamingReply = true
+                    onPartialReply(partial)
+                }
             }
+            guard let last else { throw RoutingError.empty }
+            route = try GeneratedRoute(last)
+        } catch LanguageModelError.contextSizeExceeded {
+            try Task.checkCancellation()
+            streamingReply = false
+            let fresh = LanguageModelSession(model: .default, instructions: Self.instructions)
+            let compact = "Recent context: \(context.suffix(320))\nLatest request: \(input)"
+            route = try await fresh.respond(to: compact, generating: GeneratedRoute.self,
+                options: GenerationOptions(temperature: Self.temperature, maximumResponseTokens: Self.reservedResponseTokens),
+                contextOptions: ContextOptions(includeSchemaInPrompt: false)).content
         }
-        guard let last else { throw RoutingError.empty }
-        var route = try GeneratedRoute(last)
         // Guard: a reply that just repeats the previous answer, or degenerates into a loop of the same
         // token (an occasional small-model failure), gets exactly one direct retry.
         if route.kind == .conversation, Self.repeatsContext(route.reply, context: context) || Self.isDegenerate(route.reply) {

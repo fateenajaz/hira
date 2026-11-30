@@ -324,7 +324,8 @@ final class AgentController {
     private var routingEnvironment: QuickIntentDetector.Environment {
         QuickIntentDetector.Environment(
             referents: settings.conversationContextEnabled ? conversation.referents : ConversationReferents(),
-            isApplication: { [automation] in automation.knowsApplication(named: $0) })
+            isApplication: { [automation] in automation.knowsApplication(named: $0) },
+            frontmostName: { [automation] in automation.currentFrontmostApplication()?.displayName })
     }
 
     private func process(_ request: String, pending: PendingInput?) async {

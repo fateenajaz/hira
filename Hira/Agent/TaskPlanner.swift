@@ -80,7 +80,7 @@ final class FoundationTaskPlanner: TaskPlanning, TaskPlanRefining {
 
     func plan(goal: String) async throws -> TaskPlan {
         let catalog = Self.planningCapabilities.map(\.compactDescription).joined(separator: "\n")
-        let session = LanguageModelSession(model: SystemLanguageModel.default, instructions: """
+        let instructions = """
             You are Hira's task planner. Produce a small concrete typed plan using only the supplied catalog.
             Prefer native file/app/productivity capabilities, then one-app UI tasks only when native capabilities
             cannot do the work. Never plan credential, OTP, payment-card, bank-secret, or private-key entry.
@@ -109,30 +109,34 @@ final class FoundationTaskPlanner: TaskPlanning, TaskPlanRefining {
             createFolder, createReminder, and openResource; make openResource depend on createFolder.
             Do not add a separate launchApplication or activateApplication just to open a resource.
             Every launchApplication, activateApplication and uiTask MUST name its application.
-            """)
+            """
         let prompt = """
             Current date/time: \(ISO8601DateFormatter().string(from: Date()))
             Timezone: \(TimeZone.current.identifier)
-            User goal: \(ModelContextLimits.boundedText(goal, limit: ModelContextLimits.promptCharacters))
+            User goal: \(goal)
 
             Capability catalog:
-            \(catalog)
             """
-        var request = prompt
+        var correction = ""
+        var compact = false
         var lastError: Error?
         for attempt in 1...3 {
-            let generated = try await monitor.measure(.model, operation: "task_planning") {
-                try await session.respond(to: request, generating: GeneratedPlan.self).content
-            }
-            do { return try validatedPlan(from: generated, goal: goal) }
-            catch {
-                lastError = error
-                guard attempt < 3 else { break }
-                request = """
-                    The prior plan was rejected by typed validation: \(error.localizedDescription)
-                    Return a corrected complete plan for the original goal. Include every requested outcome,
-                    populate every required field, and use only backward dependencies.
-                    """
+            try Task.checkCancellation()
+            let session = LanguageModelSession(model: .default, instructions: instructions)
+            let capabilities = compact ? Self.planningCapabilities.map(\.identifier).joined(separator: ", ") : catalog
+            let request = prompt + "\n" + capabilities + correction
+            do {
+                let generated = try await monitor.measure(.model, operation: "task_planning") {
+                    try await session.respond(to: request, generating: GeneratedPlan.self,
+                        contextOptions: ContextOptions(includeSchemaInPrompt: !compact)).content
+                }
+                do { return try validatedPlan(from: generated, goal: goal) }
+                catch {
+                    lastError = error
+                    correction = "\nPrevious proposal failed validation: \(String(error.localizedDescription.prefix(400))). Return a corrected complete plan."
+                }
+            } catch LanguageModelError.contextSizeExceeded where !compact && attempt < 3 {
+                compact = true
             }
         }
         throw lastError ?? TaskPlannerError.invalidProposal("No valid plan was generated.")
@@ -337,7 +341,7 @@ final class FoundationTaskPlanner: TaskPlanning, TaskPlanRefining {
         let catalog = CapabilityRegistry.planningCatalog.filter { allowed.contains($0.identifier) }
             .map(\.compactDescription).joined(separator: "\n")
         let remaining = plan.steps.filter { $0.order > afterStep.order }.map {
-            "\($0.order):\($0.capabilityIdentifier)|\($0.arguments.historySummary)"
+            "\($0.order):\($0.capabilityIdentifier)|\(String($0.arguments.historySummary.prefix(90)))"
         }.joined(separator: "\n")
         let resources = memory.resolvedResources.sorted(by: { $0.key < $1.key }).prefix(25)
             .map { "\($0.key)=\($0.value)" }.joined(separator: "\n")
@@ -351,7 +355,7 @@ final class FoundationTaskPlanner: TaskPlanning, TaskPlanRefining {
                 Original goal: \(ModelContextLimits.boundedText(plan.userGoal, limit: ModelContextLimits.promptCharacters))
                 Completed: \(afterStep.arguments.historySummary)
                 Relevant resolved resources:
-                \(resources)
+                \(ModelContextLimits.boundedText(resources, limit: 2_000))
                 Current remaining steps:
                 \(remaining)
                 Reviewed capability catalog:

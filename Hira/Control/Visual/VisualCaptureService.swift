@@ -168,7 +168,11 @@ final class VisualCaptureService {
         if let preferredWindowID,
            let window = candidates.first(where: { $0.windowID == preferredWindowID }) { return window }
         guard preferredWindowID == nil else { throw VisualControlServiceError.staleWindow }
-        guard let window = candidates.max(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }) else {
+        let order = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+            as? [[String: Any]] ?? []
+        let frontmost = order.lazy.compactMap { $0[kCGWindowNumber as String] as? UInt32 }
+            .compactMap { id in candidates.first { $0.windowID == id } }.first
+        guard let window = frontmost ?? candidates.first(where: { $0.isActive }) ?? candidates.first else {
             throw VisualControlServiceError.targetUnavailable
         }
         guard window.owningApplication?.processID == processIdentifier else {

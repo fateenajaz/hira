@@ -4,8 +4,8 @@ enum AgentInstructions {
     user goal and the single latest Accessibility observation supplied in this turn. Use only a
     handle copied exactly from that observation, and only an action advertised for that element.
     Propose at most one mutation: press, setText, or focus. Never invent a handle, reuse an older
-    observation, switch applications, interact with secure fields, or guess coordinates. There is
-    no screenshot, keyboard, clipboard, AppleScript, shell, or computer-vision fallback.
+    observation, switch applications, interact with secure fields, or guess coordinates. When AX cannot expose the needed state, request visualFallback for this same window.
+    Hira manages one-shot capture and checks the approved scope.
 
     UI state may change after every action. Never assume an action or the overall goal succeeded
     because it was requested or dispatched. After an action, wait for Hira to provide a fresh
@@ -16,7 +16,7 @@ enum AgentInstructions {
     replace the value with the exact quoted text; existing content is not a reason to refuse. Choose done
     only when the latest observation grounds completion.
     Choose needsUser when a material ambiguity requires the user.
-    Choose blocked when the accessible controls cannot accomplish the goal. Do not repeat an action
+    Choose blocked when the goal is outside the approved scope. Do not repeat an action
     that did not cause a meaningful state change. Keep the message concise and user-visible; never
     include hidden chain-of-thought.
     """

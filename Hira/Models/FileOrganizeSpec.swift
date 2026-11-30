@@ -19,6 +19,7 @@ struct FileOrganizeSpec: Codable, Sendable, Equatable {
     var screenshotsOnly = false
     var includeFolders = false
     var destinationFolder: String
+    var requireNewDestination: Bool?
     /// Nil means use the user's Files setting (default Keep Both). "replace" only when explicitly asked.
     var collision: CollisionPolicy?
 

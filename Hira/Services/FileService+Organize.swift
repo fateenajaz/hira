@@ -24,9 +24,9 @@ extension FileService {
         return try children.compactMap { child in
             let name = child.lastPathComponent
             guard !name.lowercased().hasPrefix(".hira-") else { return nil }
-            try engine.authorize(child, permission: permission)
             let values = try child.resourceValues(forKeys: Set(keys))
             guard values.isSymbolicLink != true else { return nil }
+            try engine.authorize(child, permission: permission)
             return DirectoryEntry(name: name, path: base + "/" + name, isDirectory: values.isDirectory == true,
                                   isPackage: values.isPackage == true, modificationDate: values.contentModificationDate)
         }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }

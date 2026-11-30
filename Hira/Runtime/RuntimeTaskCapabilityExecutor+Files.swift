@@ -78,7 +78,7 @@ extension RuntimeTaskCapabilityExecutor {
             }
         }
         let destination = FileService.trimmedFolder(spec.destinationFolder)
-        guard !sources.isEmpty else {
+        guard !sources.isEmpty || spec.requireNewDestination == true else {
             return TaskStepResult(summary: "Nothing matched in \(spec.sourceFolder ?? "that folder"). Nothing was moved.")
         }
         var transactions: [UUID] = []
@@ -86,7 +86,8 @@ extension RuntimeTaskCapabilityExecutor {
         var built = ""
         for component in destination.split(separator: "/") {
             built = built.isEmpty ? (destination.hasPrefix("/") ? "/" : "") + component : built + "/" + component
-            if try await !runtimeFiles.itemExists(built) {
+            let exists = try await runtimeFiles.itemExists(built)
+            if !exists || (spec.requireNewDestination == true && built == destination) {
                 let result = try await runtimeFiles.executeTaskFileMutation(.createFolder(path: built), taskID: taskID)
                 if let id = result.rollbackToken.flatMap(UUID.init(uuidString:)) { transactions.append(id) }
             }

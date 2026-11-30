@@ -42,6 +42,8 @@ struct RoutedAction: Equatable, Sendable {
     var fileExtension: String?
     var nameContains: String?
     var olderThanDays: Int?
+    var includeFolders = false
+    var newFolderInSource = false
     var screenshotsOnly = false
     var replaceExisting = false
     var url: String?
@@ -87,7 +89,9 @@ extension RoutedAction {
             case .readFile: "Which document should I read?"
             default: "Which file should I open?"
             }
+        case .sources where newFolderInSource: "Which folder contains the items?"
         case .sources: kind == .copy ? "Which files should I copy?" : "Which files should I move?"
+        case .destination where newFolderInSource: "What should I call the new folder?"
         case .destination: kind == .copy ? "Where should I copy it?" : "Where should I move it?"
         case .newName: "What should the new name be?"
         case .title: "What should I remind you about?"
@@ -102,7 +106,9 @@ extension RoutedAction {
         switch slot {
         case .applicationName: value.applicationName = text
         case .path: value.path = text
+        case .sources where sourceFolder != nil || newFolderInSource: value.sourceFolder = QuickIntentDetector.folderName(text)
         case .sources: value.path = text; value.paths = []
+        case .destination where newFolderInSource: value.destination = text.nonEmpty
         case .destination: value.destination = QuickIntentDetector.folderName(text) ?? text
         case .newName: value.newName = text
         case .title: value.title = text

@@ -33,6 +33,6 @@ Reminders data, and a Hira-owned fixture application. It never approves TCC prom
 The release binary excludes acceptance automation. A local successful run does not
 claim notarization, Apple approval, or a formal independent security audit.
 
-See [Docs/ReleaseReadiness.md](Docs/ReleaseReadiness.md) for this publication's
+See [Docs/ReleaseReadiness.md](ReleaseReadiness.md) for this publication's
 actual results. Historical version tags in the private development repository are
 not evidence that the current working tree is qualified.

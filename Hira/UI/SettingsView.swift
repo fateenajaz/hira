@@ -361,7 +361,7 @@ private struct AboutSettingsView: View {
         VStack(spacing: 12) {
             Image(nsImage: NSApplication.shared.applicationIconImage).resizable().frame(width: 96, height: 96)
             Text("Hira").font(.title.bold())
-            Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.3.4") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "12"))")
+            Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.3.5") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "13"))")
             Text("Local-first AI assistant for macOS.").foregroundStyle(.secondary)
             Text("On-device reasoning. Typed, policy-governed capabilities. macOS privacy protections always apply.")
                 .multilineTextAlignment(.center).font(.callout).foregroundStyle(.secondary).frame(maxWidth: 420)

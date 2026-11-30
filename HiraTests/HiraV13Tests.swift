@@ -474,6 +474,39 @@ final class HiraV13FileManagementTests: XCTestCase {
             "Rename stays in the same folder")
     }
 
+    func testEverythingIntoNamedChildMovesContentsAndUndoes() async throws {
+        let request = #"move everything in desktop into a new folder called "meow""#
+        let detected = try XCTUnwrap(QuickIntentDetector.detect(request)?.action)
+        XCTAssertEqual(detected.sourceFolder, "Desktop")
+        XCTAssertEqual(detected.destination, "meow")
+        XCTAssertTrue(detected.includeFolders)
+        let unspecified = try XCTUnwrap(QuickIntentDetector.detect("copy everything into a new folder named Backup")?.action)
+        XCTAssertEqual(unspecified.missingSlots, [.sources])
+        XCTAssertEqual(unspecified.filling(.sources, with: "my downloads").sourceFolder, "Downloads")
+        let root = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try write("visible", to: root.appendingPathComponent("a.txt"))
+        try write("nested", to: root.appendingPathComponent("Project/b.txt"))
+        try write("hidden", to: root.appendingPathComponent(".hidden"))
+        let (runtime, executor) = makeExecutor(store: try RuntimeStore(inMemory: true))
+        let builder = SimpleActionBuilder(files: runtime, referents: .init())
+        let input = "put everything in \(root.path) into a new folder"
+        let action = try XCTUnwrap(QuickIntentDetector.detect(input)?.action)
+        guard case .needsInput(_, let pending, .destination) = try await builder.build(action, input: input),
+              case .plan(let plan) = try await builder.build(pending.filling(.destination, with: "meow"), input: input)
+        else { return XCTFail("Expected a folder-name question followed by a plan") }
+        let (step, result) = try await execute(executor, plan.steps[0].arguments, capability: CapabilityRegistry.organize)
+        XCTAssertTrue(exists(root.appendingPathComponent("meow/a.txt")))
+        XCTAssertTrue(exists(root.appendingPathComponent("meow/Project/b.txt")))
+        XCTAssertTrue(exists(root.appendingPathComponent(".hidden")))
+        guard case .needsInput(_, _, .destination) = try await builder.build(pending.filling(.destination, with: "meow"), input: input)
+        else { return XCTFail("An existing folder needs a fresh name") }
+        try await executor.rollback(step: step, token: try XCTUnwrap(result.rollbackToken))
+        XCTAssertTrue(exists(root.appendingPathComponent("Project/b.txt")))
+        XCTAssertTrue(exists(root.appendingPathComponent("a.txt")))
+        XCTAssertFalse(exists(root.appendingPathComponent("meow")))
+    }
+
     func testBatchOrganiseIsOneTransactionAndUndoesCompletely() async throws {
         let root = try temporaryFolder()
         defer { try? FileManager.default.removeItem(at: root) }

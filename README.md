@@ -1,5 +1,9 @@
 # Hira
 
+[![Install DMG](https://img.shields.io/badge/Install_DMG-24292f?style=for-the-badge&logo=apple)](https://github.com/fateenajaz/hira/releases/download/v1.3.5/Hira-1.3.5-arm64.dmg)
+
+Apple silicon · macOS 27 or later
+
 **A local-first AI assistant for macOS.**
 
 Hira combines Apple's on-device Foundation Models with native macOS capabilities
@@ -50,9 +54,9 @@ Deterministic commands do not require a model inference round trip.
 
 ## Installation
 
-Download the [Hira disk image](https://github.com/fateenajaz/hira/releases/download/v1.3.4/Hira-1.3.4-arm64.dmg),
+Download the [Hira disk image](https://github.com/fateenajaz/hira/releases/download/v1.3.5/Hira-1.3.5-arm64.dmg),
 open it, and drag Hira into Applications. You can also download the
-[ready-to-run app as a ZIP](https://github.com/fateenajaz/hira/releases/download/v1.3.4/Hira-1.3.4-arm64.zip)
+[ready-to-run app as a ZIP](https://github.com/fateenajaz/hira/releases/download/v1.3.5/Hira-1.3.5-arm64.zip)
 and extract it into Applications. Both downloads require Apple silicon and macOS 27 or later.
 The app is ad-hoc signed and unnotarized. macOS may require approval in
 System Settings → Privacy & Security on first launch.
@@ -101,7 +105,7 @@ Its runtime validates typed actions, file access and approvals. Universal file
 access is the default; Restricted Folders adds a selected-folder boundary.
 Actions in other apps, URLs and Shortcuts can have external effects or use the
 network. Review actions and choose the approval mode appropriate to your use.
-See [SECURITY.md](SECURITY.md).
+See [SECURITY.md](.github/SECURITY.md).
 
 ## Architecture
 
@@ -132,7 +136,7 @@ The full release verifier checks signing, permissions, real-model workflows,
 UI automation, latency, idle CPU, cleanup, and Release test-code exclusion.
 Missing model availability or macOS grants are reported as blockers. Hosted CI
 cannot replace permission-dependent testing on a local eligible Mac.
-See [ACCEPTANCE.md](ACCEPTANCE.md), [CONTRIBUTING.md](CONTRIBUTING.md), and
+See [ACCEPTANCE.md](Docs/ACCEPTANCE.md), [CONTRIBUTING.md](.github/CONTRIBUTING.md), and
 [CHANGELOG.md](CHANGELOG.md).
 
 ## Limitations
@@ -146,6 +150,6 @@ project has no notarized binary distribution or guaranteed security support.
 
 ## License
 
-[MIT](LICENSE), with retained [third-party notices](THIRD_PARTY_NOTICES.md) for the
+[MIT](LICENSE), with retained [third-party notices](Docs/THIRD_PARTY_NOTICES.md) for the
 border-beam effect port. Apple frameworks and system models are supplied by macOS and
 remain subject to Apple's terms.

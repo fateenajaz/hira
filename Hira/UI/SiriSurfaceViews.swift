@@ -57,7 +57,7 @@ struct SiriSurfaceStyle {
     var caretColor: Color { isDark ? .white : .accentColor }
 }
 
-/// The input capsule: text only. While typing, a faint "— Ask Hira" follows the text, as in Siri.
+/// Compact command entry with a native empty-field prompt.
 struct SiriCapsule<Accessory: View>: View {
     @Binding var text: String
     var focus: FocusState<Bool>.Binding
@@ -125,41 +125,20 @@ struct SiriSurface<Header: View, Content: View, Accessory: View>: View {
         .shadow(color: style.shadowColor, radius: CommandSurfaceLayout.shadowRadius, y: CommandSurfaceLayout.shadowYOffset)
     }
 
-    static func hint(after typed: String, color: Color) -> AttributedString {
-        var prefix = AttributedString(typed)
-        prefix.foregroundColor = .clear
-        var hint = AttributedString(" — " + CommandSurfaceLayout.inlineHint)
-        hint.foregroundColor = color
-        return prefix + hint
-    }
-
     private func fieldRow(_ style: SiriSurfaceStyle) -> some View {
         HStack(spacing: 16) {
-            ZStack(alignment: .leading) {
-                if !text.isEmpty && !isCard {
-                    // One truncating line: the typed text drawn clear (the field draws it) followed by the
-                    // hint, so "— Ask Hira" starts right after the text and never widens the window.
-                    Text(Self.hint(after: text, color: style.placeholderColor))
-                        .font(.system(size: fontSize, weight: .regular))
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
-                TextField(text: $text, prompt: Text(isCard ? CommandSurfaceLayout.inlineHint : CommandSurfaceLayout.placeholder)
-                            .foregroundStyle(style.placeholderColor)) {
-                    Text(CommandSurfaceLayout.accessibilityLabel)
-                }
-                .textFieldStyle(.plain)
-                .font(.system(size: fontSize, weight: .regular))
-                .foregroundStyle(style.isDark ? Color.white : Color.primary)
-                .tint(style.caretColor)
-                .focused(focus)
-                .disabled(isDisabled)
-                .onSubmit(onSubmit)
-                .accessibilityLabel(CommandSurfaceLayout.accessibilityLabel)
+            TextField(text: $text, prompt: Text(isCard ? CommandSurfaceLayout.inlineHint : CommandSurfaceLayout.placeholder)
+                        .foregroundStyle(style.placeholderColor)) {
+                Text(CommandSurfaceLayout.accessibilityLabel)
             }
+            .textFieldStyle(.plain)
+            .font(.system(size: fontSize, weight: .regular))
+            .foregroundStyle(style.isDark ? Color.white : Color.primary)
+            .tint(style.caretColor)
+            .focused(focus)
+            .disabled(isDisabled)
+            .onSubmit(onSubmit)
+            .accessibilityLabel(CommandSurfaceLayout.accessibilityLabel)
             accessory()
         }
         .padding(.leading, isCard ? 20 : CommandSurfaceLayout.capsuleLeadingPadding)

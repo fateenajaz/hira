@@ -31,7 +31,7 @@ enum CommandSurfaceLayout {
     static let maximumReplyHeight: CGFloat = 320
     /// The card's expand button raises the answer area to this height.
     static let expandedReplyHeight: CGFloat = 600
-    /// Follows typed text in the capsule and fills the card's follow-up field, as "Ask Siri" does.
+    /// Placeholder for the empty follow-up field.
     static let inlineHint = "Ask Hira"
     static let cardCornerRadius: CGFloat = 38
     static let cardPadding: CGFloat = 16

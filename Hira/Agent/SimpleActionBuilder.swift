@@ -89,20 +89,41 @@ struct SimpleActionBuilder {
                                   arguments: .fileMutation(.createFolder(path: path)))])
         case .move, .copy:
             var destination = action.destination ?? ""
-            switch try await resolveFolder(destination) {
-            case .path(let resolved): destination = resolved
-            case .ambiguous(let candidates):
-                return .clarification(question: "Which “\(destination)” folder?", options: candidates,
-                                      pending: action, slot: .destination)
+            var sourceFolder = action.sourceFolder
+            if let source = sourceFolder {
+                switch try await resolveFolder(source) {
+                case .path(let path): sourceFolder = path
+                case .ambiguous(let candidates):
+                    return .clarification(question: "Which “\(source)” folder contains the items?", options: candidates,
+                                          pending: action, slot: .sources)
+                }
+            }
+            if action.newFolderInSource, let sourceFolder {
+                guard !destination.contains("/"), !destination.contains("\\"), ![".", ".."].contains(destination) else {
+                    return .needsInput(question: "What single name should I use for the folder in \(sourceFolder)?",
+                                       pending: action, slot: .destination)
+                }
+                destination = sourceFolder + "/" + destination
+                if try await files.itemExists(destination) {
+                    return .needsInput(question: "“\(destination)” already exists. What should I call the new folder?",
+                                       pending: action, slot: .destination)
+                }
+            } else {
+                switch try await resolveFolder(destination) {
+                case .path(let resolved): destination = resolved
+                case .ambiguous(let candidates):
+                    return .clarification(question: "Which “\(destination)” folder?", options: candidates,
+                                          pending: action, slot: .destination)
+                }
             }
             var sources = action.paths.compactMap(\.nonEmpty)
             if sources.isEmpty, action.sourceFolder?.nonEmpty == nil, let single = action.path?.nonEmpty { sources = [single] }
             let spec = FileOrganizeSpec(operation: action.kind == .move ? .move : .copy, sources: sources,
-                sourceFolder: sources.isEmpty ? action.sourceFolder : nil,
+                sourceFolder: sources.isEmpty ? sourceFolder : nil,
                 extensions: action.fileExtension.map { [$0.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ". "))] } ?? [],
                 nameContains: action.nameContains?.nonEmpty, olderThanDays: action.olderThanDays,
-                screenshotsOnly: action.screenshotsOnly, includeFolders: !sources.isEmpty,
-                destinationFolder: destination, collision: action.replaceExisting ? .replace : nil)
+                screenshotsOnly: action.screenshotsOnly, includeFolders: action.includeFolders || !sources.isEmpty,
+                destinationFolder: destination, requireNewDestination: action.newFolderInSource ? true : nil, collision: action.replaceExisting ? .replace : nil)
             return plan([TaskStep(order: 0, domain: .files, capabilityIdentifier: CapabilityRegistry.organize.id,
                                   arguments: .organize(spec))])
         case .rename:
@@ -210,6 +231,7 @@ struct SimpleActionBuilder {
     /// Deterministic safety net for common phrasings when the model leaves a field blank:
     /// "open Calculator", "move X into Y", "copy X to Y", "rename X to Y". Only fills empty fields.
     nonisolated static func fillingFromPhrasing(_ action: RoutedAction, input: String) -> RoutedAction {
+        if action.newFolderInSource { return action }
         var value = action
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ".!?")))
         func capture(_ pattern: String) -> [String]? {
@@ -301,20 +323,31 @@ struct SimpleActionBuilder {
     /// "move all screenshots from my Desktop into Screenshots", "copy every PDF in Downloads to Documents/PDFs".
     nonisolated static func organiseAction(from input: String) -> RoutedAction? {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ".!?")))
-        let pattern = #"^(?:please\s+)?(move|copy)\s+(?:all|every|each)\s+(?:of\s+)?(?:the\s+|my\s+)?(.+?)\s+(?:from|in|on)\s+(?:the\s+|my\s+)?(.+?)\s+(?:into|to)\s+(?:the\s+|my\s+)?(.+)$"#
+        let pattern = #"^(?:please\s+)?(move|copy|put|place|transfer)\s+(everything|(?:the\s+)?contents|(?:all|every|each)\s+(?:of\s+)?(?:the\s+|my\s+)?[^/]+?)(?:\s+(?:from|in|on|of)\s+(?:the\s+|my\s+)?(.+?))?\s+(?:into|to)\s+(?:the\s+|my\s+)?(.+)$"#
         guard let expression = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
               let match = expression.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)), match.numberOfRanges == 5,
               let verb = Range(match.range(at: 1), in: text), let what = Range(match.range(at: 2), in: text),
-              let from = Range(match.range(at: 3), in: text), let to = Range(match.range(at: 4), in: text) else { return nil }
+              let to = Range(match.range(at: 4), in: text) else { return nil }
         var action = RoutedAction(kind: text[verb].lowercased() == "copy" ? .copy : .move)
-        action.sourceFolder = String(text[from]).replacingOccurrences(of: " folder", with: "", options: .caseInsensitive)
-        action.destination = String(text[to]).replacingOccurrences(of: " folder", with: "", options: .caseInsensitive)
-        let filter = text[what].lowercased()
+        action.sourceFolder = Range(match.range(at: 3), in: text).flatMap { QuickIntentDetector.folderName(String(text[$0])) }
+        let target = String(text[to])
+        let newFolder = #/^(?:a\s+)?new\s+(?:folder|directory)(?:\s+(?:called|named|titled)\b)?(?:\s+(.+))?$/#.ignoresCase()
+        if let match = target.wholeMatch(of: newFolder) {
+            action.newFolderInSource = true
+            action.destination = match.output.1.map(String.init)?
+                .trimmingCharacters(in: CharacterSet(charactersIn: " \"'“”‘’")).nonEmpty
+        } else {
+            action.destination = QuickIntentDetector.folderName(target)
+        }
+        let filter = text[what].lowercased().replacingOccurrences(
+            of: #"^(?:all|each|every)\s+(?:of\s+)?(?:the\s+|my\s+)?"#, with: "", options: .regularExpression)
+        action.includeFolders = ["everything", "contents", "the contents", "items", "item", "things", "stuff"].contains(filter)
+        guard action.sourceFolder != nil || (action.newFolderInSource && action.includeFolders) else { return nil }
         let extensions: [(String, String)] = [("pdf", "pdf"), ("png", "png"), ("jpg", "jpg"), ("jpeg", "jpeg"), ("txt", "txt"),
             ("docx", "docx"), ("zip", "zip"), ("dmg", "dmg"), ("mov", "mov"), ("mp4", "mp4"), ("csv", "csv")]
         if filter.contains("screenshot") || filter.contains("screen shot") { action.screenshotsOnly = true }
         else if let match = extensions.first(where: { filter.contains($0.0) }) { action.fileExtension = match.1 }
-        else if !["files", "items", "things", "stuff", "documents", "everything"].contains(filter) {
+        else if !action.includeFolders && !["file", "files", "document", "documents"].contains(filter) {
             action.nameContains = filter.hasSuffix("s") ? String(filter.dropLast()) : filter
         }
         return action

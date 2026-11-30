@@ -17,4 +17,4 @@ content, or build products. New UI documentation should use genuine app captures
 with synthetic data. Changes to Undo must preserve newer user data and diagnose
 uncertain recovery instead of deleting it.
 
-Contributions are provided under the repository's [MIT license](LICENSE).
+Contributions are provided under the repository's [MIT license](../LICENSE).

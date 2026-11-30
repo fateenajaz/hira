@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.5 — 2026-12-01
+
+- Hide the input prompt while typing.
+- Move or copy folder contents into a named new folder, with clarification and Undo.
+
 ## 1.3.4 — 2026-11-30
 
 The command surface uses a subtle monochrome edge, a softer caret and spinner, and plain thinking status text.

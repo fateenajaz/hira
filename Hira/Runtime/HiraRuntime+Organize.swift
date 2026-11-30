@@ -14,7 +14,13 @@ extension HiraRuntime {
     func organizeCandidates(_ spec: FileOrganizeSpec) async throws -> [DirectoryEntry] {
         let permission = try folders.permission()
         guard let folder = spec.sourceFolder, spec.sources.isEmpty else { return [] }
-        return try await files.entries(inFolder: folder, permission: permission).filter { spec.matches($0) }
+        let engine = PermissionEngine()
+        let target = try engine.resolveRelative(spec.destinationFolder, permission: permission).standardizedFileURL.pathComponents
+        return try await files.entries(inFolder: folder, permission: permission).filter { entry in
+            guard spec.matches(entry) else { return false }
+            let path = try engine.resolveRelative(entry.path, permission: permission).standardizedFileURL.pathComponents
+            return !target.starts(with: path)
+        }
     }
 
     /// An existing path is used as-is; otherwise a bounded name search must find exactly one item.

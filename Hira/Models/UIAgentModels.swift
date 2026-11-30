@@ -49,7 +49,7 @@ struct UIObservation: Identifiable, Sendable, Equatable {
 
     var fingerprint: String {
         var input = [windowTitle ?? "", focusedElementSummary ?? "", truncated ? "1" : "0"]
-        input += elements.prefix(LocalControlConfiguration.maximumElements).map {
+        input += elements.prefix(HiraControlConfiguration.maximumElements).map {
             [$0.role, $0.title ?? "", $0.value ?? "", $0.enabled ? "1" : "0", $0.focused ? "1" : "0",
              $0.actions.map(\.rawValue).joined(separator: ",")].joined(separator: "|")
         }
@@ -74,35 +74,19 @@ struct UIObservation: Identifiable, Sendable, Equatable {
                 .replacingOccurrences(of: "|", with: " ")
                 .replacingOccurrences(of: "\n", with: " ")
         }
-        func priority(_ element: UIObservedElement) -> Int {
-            var value = element.focused ? 1_000 : 0
-            if element.actions.contains(.setText) { value += 500 }
-            if element.actions.contains(.press) { value += 200 }
-            if element.actions.contains(.focus) { value += 100 }
-            if element.enabled { value += 50 }
-            if ["AXTextArea", "AXTextField", "AXButton"].contains(element.role) { value += 25 }
-            return value
+        let actionable = elements.filter { !$0.actions.isEmpty }.prefix(80).map {
+            "handle=\($0.id)|role=\($0.role)|title=\(safe($0.semanticName, limit: 160))|value=\(safe($0.value, limit: 200))|enabled=\($0.enabled)|focused=\($0.focused)|actions=\($0.actions.map(\.rawValue).joined(separator: ","))"
         }
-        let actionable = elements.enumerated().filter { !$0.element.actions.isEmpty }
-            .sorted { lhs, rhs in
-                let left = priority(lhs.element), right = priority(rhs.element)
-                return left == right ? lhs.offset < rhs.offset : left > right
-            }.map(\.element)
-        let context = elements.filter { $0.actions.isEmpty }
-        var output = "observation=\(id.uuidString)|application=\(safe(targetApplication, limit: 120))|window=\(safe(windowTitle, limit: 120))|truncated=\(truncated)\nActionable controls (runtime fields are authoritative):"
-        func append(_ line: String) -> Bool {
-            guard output.count + line.count + 1 <= ModelContextLimits.uiObservationCharacters else { return false }
-            output += "\n" + line
-            return true
+        let context = elements.filter { $0.actions.isEmpty }.prefix(30).map {
+            "role=\($0.role)|title=\(safe($0.semanticName, limit: 120))|value=\(safe($0.value, limit: 120))"
         }
-        for element in actionable.prefix(40) {
-            guard append("handle=\(element.id)|role=\(element.role)|title=\(safe(element.semanticName, limit: 100))|value=\(safe(element.value, limit: 140))|enabled=\(element.enabled)|focused=\(element.focused)|actions=\(element.actions.map(\.rawValue).joined(separator: ","))") else { break }
-        }
-        _ = append("Read-only visible context:")
-        for element in context.prefix(15) {
-            guard append("role=\(element.role)|title=\(safe(element.semanticName, limit: 80))|value=\(safe(element.value, limit: 100))") else { break }
-        }
-        return output
+        return """
+        observation=\(id.uuidString)|application=\(targetApplication)|window=\(safe(windowTitle, limit: 160))|truncated=\(truncated)
+        Actionable controls (runtime fields are authoritative):
+        \(actionable.joined(separator: "\n"))
+        Read-only visible context:
+        \(context.joined(separator: "\n"))
+        """
     }
 }
 
@@ -146,7 +130,7 @@ struct ControlTaskTraceEntry: Identifiable, Sendable, Equatable {
         self.stateChanged = stateChanged
     }
 }
-
+ 
 struct ControlTaskSession: Identifiable, Sendable, Equatable {
     let id: UUID
     let userRequest: String

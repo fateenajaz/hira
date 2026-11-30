@@ -48,7 +48,7 @@ final class AXAccessibilityAdapter: AccessibilityAdapting {
         let root = (try? elementAttribute(application, kAXFocusedWindowAttribute))
             ?? arrayAttribute(application, kAXWindowsAttribute).first
             ?? application
-        var visited = Set<CFHashCode>()
+        var     visited = Set<CFHashCode>()
         var count = 0
         return try node(for: root, depth: 0, visited: &visited, count: &count)
     }

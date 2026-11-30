@@ -1,6 +1,6 @@
 # Hira
 
-[![Install DMG](https://img.shields.io/badge/Install_DMG-24292f?style=for-the-badge&logo=apple)](https://github.com/fateenajaz/hira/releases/download/v1.3.5/Hira-1.3.5-arm64.dmg)
+[![Install DMG](https://img.shields.io/badge/Install_DMG-24292f?style=for-the-badge&logo=apple)](https://github.com/fateenajaz/hira/releases/download/v1.3.6/Hira-1.3.6-arm64.dmg)
 
 Apple silicon · macOS 27 or later
 
@@ -8,14 +8,14 @@ Apple silicon · macOS 27 or later
 
 Hira combines Apple's on-device Foundation Models with native macOS capabilities
 to understand requests, answer questions and perform actions. A menu-bar interface
-and Siri-style **Search or Ask** panel keep it available over your current app.
+and Siri-style **Ask Hira** panel keep it available over your current app.
 Press **Option-Space** (configurable), enter a request, and press Return.
 
 ## Screenshots
 
 Genuine Hira windows with synthetic demonstration content:
 
-![Hira Search or Ask panel](Docs/Images/hira-search.png)
+![Ask Hira panel](Docs/Images/hira-search.png)
 
 ![On-device conversational answer](Docs/Images/hira-response.png)
 
@@ -54,9 +54,9 @@ Deterministic commands do not require a model inference round trip.
 
 ## Installation
 
-Download the [Hira disk image](https://github.com/fateenajaz/hira/releases/download/v1.3.5/Hira-1.3.5-arm64.dmg),
+Download the [Hira disk image](https://github.com/fateenajaz/hira/releases/download/v1.3.6/Hira-1.3.6-arm64.dmg),
 open it, and drag Hira into Applications. You can also download the
-[ready-to-run app as a ZIP](https://github.com/fateenajaz/hira/releases/download/v1.3.5/Hira-1.3.5-arm64.zip)
+[ready-to-run app as a ZIP](https://github.com/fateenajaz/hira/releases/download/v1.3.6/Hira-1.3.6-arm64.zip)
 and extract it into Applications. Both downloads require Apple silicon and macOS 27 or later.
 The app is ad-hoc signed and unnotarized. macOS may require approval in
 System Settings → Privacy & Security on first launch.
@@ -110,7 +110,7 @@ See [SECURITY.md](.github/SECURITY.md).
 ## Architecture
 
 ```text
-Menu bar / Search or Ask / Settings / History
+Menu bar / Ask Hira / Settings / History
                     ↓
 AgentController → InteractionRouter → TaskPlanner / TaskOrchestrator
                     ↓

@@ -3,8 +3,8 @@ import CoreGraphics
 /// Pure geometry and presentation rules for the Siri-style command surface. Kept free of AppKit
 /// state so window sizing, placement, and idle chrome are deterministic and unit-testable.
 enum CommandSurfaceLayout {
-    static let placeholder = "Search or Ask"
-    static let accessibilityLabel = "Search or Ask Hira"
+    static let placeholder = "Ask Hira"
+    static let accessibilityLabel = placeholder
 
     // Proportions measured from the macOS 27 Siri "Search or Ask" reference (2x capture):
     // 86 pt capsule, ~22 pt regular placeholder with optically centred cap height, 37-39 pt
@@ -32,7 +32,7 @@ enum CommandSurfaceLayout {
     /// The card's expand button raises the answer area to this height.
     static let expandedReplyHeight: CGFloat = 600
     /// Placeholder for the empty follow-up field.
-    static let inlineHint = "Ask Hira"
+    static let inlineHint = placeholder
     static let cardCornerRadius: CGFloat = 38
     static let cardPadding: CGFloat = 16
     static let cardButtonSize: CGFloat = 34

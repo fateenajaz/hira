@@ -4,7 +4,7 @@ import ApplicationServices
 import XCTest
 
 /// Opt-in live check of a real, separately launched Hira: the status item is present in the menu bar,
-/// Hira is an accessory (no Dock icon, no menu-bar takeover), pressing the item toggles Search or Ask,
+/// Hira is an accessory (no Dock icon, no menu-bar takeover), pressing the item toggles Ask Hira,
 /// and there is only ever one command panel. Write the running Hira's PID to /tmp/hira-menubar-target.
 @MainActor
 final class LiveMenuBarPresenceTests: XCTestCase {
@@ -36,12 +36,12 @@ final class LiveMenuBarPresenceTests: XCTestCase {
         XCTAssertEqual(panelsBefore, 1, "One command panel on screen after launch")
         AXUIElementPerformAction(item, kAXPressAction as CFString)          // left-click equivalent: toggle
         try await Task.sleep(for: .milliseconds(600))
-        XCTAssertEqual(commandPanels(root), 0, "Clicking the orb hides Search or Ask")
+        XCTAssertEqual(commandPanels(root), 0, "Clicking the orb hides Ask Hira")
         AXUIElementPerformAction(item, kAXPressAction as CFString)
         try await Task.sleep(for: .milliseconds(600))
         XCTAssertEqual(commandPanels(root), 1, "Clicking again shows the same single panel")
         XCTAssertNotEqual(NSWorkspace.shared.menuBarOwningApplication?.processIdentifier, pid,
-                          "Showing Search or Ask never replaces the user's menu bar with Hira's menus")
+                          "Showing Ask Hira never replaces the user's menu bar with Hira's menus")
         print("MENUBAR status item \(Int(size.width))x\(Int(size.height)); policy accessory; panels toggled 1→0→1")
     }
 

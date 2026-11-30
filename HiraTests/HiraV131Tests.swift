@@ -769,7 +769,7 @@ final class HiraV131MenuBarTests: XCTestCase {
         XCTAssertEqual(item.state, .needsAttention)
         XCTAssertEqual(button.toolTip, "Hira needs your attention")
         item.setState(.idle)
-        XCTAssertEqual(button.toolTip, "Hira — Search or Ask")
+        XCTAssertEqual(button.toolTip, "Ask Hira")
         XCTAssertFalse(HiraAppModel.needsAttention(AgentController(settings: settings, routingModel: ScriptedModel())))
         XCTAssertEqual(HiraAppModel.activationPolicy(for: settings), .accessory, "No Dock icon by default")
     }

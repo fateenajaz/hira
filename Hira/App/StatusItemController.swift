@@ -1,6 +1,6 @@
 import AppKit
 
-/// Hira's home while it runs: a small round orb in the menu bar. Left click toggles Search or Ask;
+/// Hira's home while it runs: a small round orb in the menu bar. Left click toggles Ask Hira;
 /// right click (or Control-click) shows a deliberately tiny menu.
 @MainActor
 final class StatusItemController: NSObject, NSMenuDelegate {
@@ -41,7 +41,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             button.image = Self.image(for: state)
             button.imagePosition = .imageOnly
             button.setAccessibilityLabel("Hira")
-            button.toolTip = "Hira — Search or Ask"
+            button.toolTip = "Ask Hira"
             button.target = self
             button.action = #selector(statusItemClicked(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -63,7 +63,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         guard newState != state else { return }
         state = newState
         statusItem?.button?.image = Self.image(for: newState)
-        statusItem?.button?.toolTip = newState == .idle ? "Hira — Search or Ask" : "Hira needs your attention"
+        statusItem?.button?.toolTip = newState == .idle ? "Ask Hira" : "Hira needs your attention"
     }
 
     @objc private func statusItemClicked(_ sender: NSStatusBarButton) {

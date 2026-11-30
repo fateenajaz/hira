@@ -6,8 +6,8 @@ import XCTest
 @MainActor
 final class HiraV121CommandSurfaceTests: XCTestCase {
     func testIdlePresentationRules() {
-        XCTAssertEqual(CommandSurfaceLayout.placeholder, "Search or Ask")
-        XCTAssertEqual(CommandSurfaceLayout.accessibilityLabel, "Search or Ask Hira")
+        XCTAssertEqual(CommandSurfaceLayout.placeholder, "Ask Hira")
+        XCTAssertEqual(CommandSurfaceLayout.accessibilityLabel, "Ask Hira")
         XCTAssertFalse(CommandSurfaceLayout.showsResultSurface(state: .idle, hasInlineRequest: false))
         for state in [CommandWindowState.planning, .review, .running, .highRisk, .completed, .failed, .cancelled] {
             XCTAssertTrue(CommandSurfaceLayout.showsResultSurface(state: state, hasInlineRequest: false), "\(state)")

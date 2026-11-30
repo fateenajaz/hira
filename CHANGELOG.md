@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.6 — 2026-12-01
+
+The command field, accessibility label, and menu bar tooltip now say “Ask Hira”.
+
 ## 1.3.5 — 2026-12-01
 
 - Hide the input prompt while typing.

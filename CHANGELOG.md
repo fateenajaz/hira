@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.4 — 2026-11-30
+
+The command surface uses a subtle monochrome edge, a softer caret and spinner, and plain thinking status text.
+
 ## 1.3.3 — 2026-11-30
 
 - Added an Apple silicon disk image and a ready-to-run app ZIP.

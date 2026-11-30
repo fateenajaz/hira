@@ -50,9 +50,9 @@ Deterministic commands do not require a model inference round trip.
 
 ## Installation
 
-Download the [Hira disk image](https://github.com/fateenajaz/hira/releases/download/v1.3.3/Hira-1.3.3-arm64.dmg),
+Download the [Hira disk image](https://github.com/fateenajaz/hira/releases/download/v1.3.4/Hira-1.3.4-arm64.dmg),
 open it, and drag Hira into Applications. You can also download the
-[ready-to-run app as a ZIP](https://github.com/fateenajaz/hira/releases/download/v1.3.3/Hira-1.3.3-arm64.zip)
+[ready-to-run app as a ZIP](https://github.com/fateenajaz/hira/releases/download/v1.3.4/Hira-1.3.4-arm64.zip)
 and extract it into Applications. Both downloads require Apple silicon and macOS 27 or later.
 The app is ad-hoc signed and unnotarized. macOS may require approval in
 System Settings → Privacy & Security on first launch.

@@ -113,7 +113,7 @@ struct SiriSurface<Header: View, Content: View, Accessory: View>: View {
         .overlay(shape.strokeBorder(style.rim, lineWidth: CommandSurfaceLayout.rimWidth).allowsHitTesting(false))
         .overlay {
             // Edge glow: while the bar is active, and around the card while Hira thinks or works.
-            BorderBeam(colorVariant: .colorful, strength: CommandSurfaceLayout.beamStrength, active: beamActive,
+            BorderBeam(colorVariant: .mono, strength: CommandSurfaceLayout.beamStrength, active: beamActive,
                        dark: style.isDark, cornerRadius: cornerRadius)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
@@ -254,9 +254,10 @@ struct SiriStepRow: View {
     var body: some View {
         HStack(alignment: mark == .active ? .center : .firstTextBaseline, spacing: 10) {
             if mark == .active {
-                // Siri-style thinking: glowing dot ring and a gradient sweeping through the text.
                 GlowSpinner(size: 18)
-                ShimmerText(text: text, font: .system(size: CommandSurfaceLayout.cardFontSize, weight: .medium))
+                Text(text)
+                    .font(.system(size: CommandSurfaceLayout.cardFontSize, weight: .medium))
+                    .foregroundStyle(.secondary)
                     .lineLimit(lineLimit)
             } else {
                 Text(mark == .done ? "✓" : "○")

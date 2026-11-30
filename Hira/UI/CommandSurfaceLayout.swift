@@ -20,8 +20,8 @@ enum CommandSurfaceLayout {
     static let microphoneIsInteractive = false
     /// Static native glass. Interactive glass animated continuously while the pointer rested on it.
     static let glassIsInteractive = false
-    /// Border beam (libraries.dev Beam, md · colorful) glow intensity while the bar is active.
-    static let beamStrength = 0.7
+    /// Monochrome border glow intensity while the bar is active.
+    static let beamStrength = 0.24
     static let rimWidth: CGFloat = 0.75
     static let resultCornerRadius: CGFloat = 37
     static let resultGap: CGFloat = 11

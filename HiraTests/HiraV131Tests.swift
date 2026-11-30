@@ -795,10 +795,6 @@ final class HiraV131VerifierCleanupTests: XCTestCase {
 final class HiraV131EffectsTests: XCTestCase {
     func testSiriGlowEffectsAreStaticOrRenderServerDriven() {
         XCTAssertEqual(GlowSpinnerNSView.dotCount, 8)
-        let stops = ShimmerText.stops(phase: 0.5)
-        XCTAssertEqual(stops.first?.location, 0)
-        XCTAssertEqual(stops.last?.location, 1)
-        XCTAssertEqual(stops.map(\.location), stops.map(\.location).sorted(), "Gradient stops stay ordered")
         XCTAssertFalse(CommandSurfaceLayout.showsTrailingMicrophone, "No voice icon for now")
         XCTAssertEqual(CommandSurfaceLayout.inlineHint, "Ask Hira")
     }
@@ -811,6 +807,6 @@ final class HiraV131EffectsTests: XCTestCase {
         XCTAssertEqual(dark.borderBlobs.count, 9)
         XCTAssertEqual(BeamTuning(dark: true, variant: .mono).strokeOpacity, 0.13, accuracy: 1e-9, "mono halves opacity")
         for variant in BorderBeam.ColorVariant.allCases { XCTAssertEqual(BeamTuning.palettes[variant]?.count, 9) }
-        XCTAssertEqual(CommandSurfaceLayout.beamStrength, 0.7)
+        XCTAssertEqual(CommandSurfaceLayout.beamStrength, 0.24)
     }
 }

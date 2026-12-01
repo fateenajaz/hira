@@ -117,6 +117,8 @@ final class HiraSettings {
         static let undoRecoveryRetention = "settings.undoRecoveryRetention"
     }
 
+    var chatProvider: ChatProvider { didSet { save(chatProvider.rawValue, "settings.chatProvider") } }
+    var localModel: LocalChatModel { didSet { save(localModel.rawValue, "settings.localModel") } }
     private let defaults: UserDefaults
 
     var filesystemAccessMode: FilesystemAccessMode { didSet { save(filesystemAccessMode.rawValue, Key.filesystemAccessMode) } }
@@ -167,6 +169,9 @@ final class HiraSettings {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        chatProvider = defaults.string(forKey: "settings.chatProvider").flatMap(ChatProvider.init(rawValue:)) ?? .apple
+        localModel = defaults.string(forKey: "settings.localModel").flatMap(LocalChatModel.init(rawValue:))
+            .flatMap { LocalChatModel.choices().contains($0) ? $0 : nil } ?? .recommended
         filesystemAccessMode = defaults.string(forKey: Key.filesystemAccessMode).flatMap(FilesystemAccessMode.init) ?? .universal
         let shortcutModifier = defaults.string(forKey: Key.globalShortcut).flatMap(GlobalShortcut.Modifier.init) ?? .option
         globalShortcut = GlobalShortcut(modifier: shortcutModifier)

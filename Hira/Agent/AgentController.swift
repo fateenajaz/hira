@@ -93,7 +93,7 @@ final class AgentController {
             planner: planner, refiner: planner, store: opened, settings: settings)
         taskOrchestrator = taskComposition.orchestrator
         conversation = ConversationSession(store: opened, settings: settings)
-        router = InteractionRouter(model: routingModel ?? FoundationRoutingModel())
+        router = InteractionRouter(model: routingModel ?? FoundationRoutingModel(), alternative: routingModel == nil ? AlternativeModel(settings: settings) : nil)
         undoService = UndoService(store: opened, executor: taskComposition.executor)
         undoService.expire(fileTransactionIDs: Set(runtime.transactions.transactions
             .filter { $0.status == .expired }.map(\.id)))
@@ -192,6 +192,12 @@ final class AgentController {
     }
 
     func refreshAvailability() {
+        let provider = settings.chatProvider
+        if provider != .apple {
+            modelAvailable = provider == .local || provider.executable != nil
+            modelStatus = modelAvailable ? provider.rawValue : "Install and sign in to " + provider.rawValue
+            return
+        }
         let state = session.availability()
         modelAvailable = state.isAvailable
         modelStatus = state.message
@@ -338,6 +344,14 @@ final class AgentController {
         defer {
             if let errorMessage { conversation.recordAssistant(errorMessage) }
             else if let notice { conversation.recordAssistant(notice) }
+        }
+        if let answer = conversation.nameAnswer(to: request) {
+            reply = answer
+            conversation.recordAssistant(answer)
+            interactionKind = .conversation
+            isThinking = false
+            statusText = nil
+            return
         }
         if let command = DeterministicCommands.match(request) {
             defer { isThinking = false; statusText = nil }

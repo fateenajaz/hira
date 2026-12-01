@@ -35,10 +35,15 @@ final class DocumentationCaptureTests: XCTestCase {
             XCTAssertFalse(controller.isBusy)
             XCTAssertFalse(controller.reply.isEmpty)
         }
-        try await submit("Remember that my demo project is called Cedar.")
-        try await submit("What do you remember?")
+        try await submit("im alex")
+        try await Task.sleep(for: .milliseconds(400))
+        let firstReplyHeight = command.panel.frame.height
+        try await submit("whats my name")
+        XCTAssertEqual(controller.reply, "Your name is Alex.")
         try await capture(command.panel, name: "hira-response", output: output)
+        XCTAssertEqual(command.panel.frame.height, firstReplyHeight, accuracy: 1)
         command.focus.expanded = true
+        try await submit("Remember that my demo project is called Cedar.")
         try await submit("What is my demo project called?")
         XCTAssertTrue(controller.reply.localizedCaseInsensitiveContains("Cedar"), controller.reply)
         try await capture(command.panel, name: "hira-conversation", output: output)
@@ -69,6 +74,17 @@ final class DocumentationCaptureTests: XCTestCase {
         defer { settingsWindow.close() }
         try await capture(settingsWindow, name: "hira-settings", output: output)
         settingsWindow.close()
+
+        settings.chatProvider = .local
+        let providers = AuxiliaryWindowController(title: "Hira Settings", size: NSSize(width: 760, height: 520),
+            visibilityChanged: { _ in }) {
+            AnyView(HiraSettingsView(settings: settings, controller: controller, selectedTab: 4))
+        }
+        providers.show()
+        let providerWindow = try XCTUnwrap(providers.nsWindow)
+        providerWindow.appearance = NSAppearance(named: .darkAqua)
+        try await capture(providerWindow, name: "hira-providers", output: output)
+        providerWindow.close()
 
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("HiraDocumentation-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -120,6 +136,7 @@ final class DocumentationCaptureTests: XCTestCase {
 
     private func capture(_ window: NSWindow, name: String, output: URL) async throws {
         try await Task.sleep(for: .seconds(1))
+        if !window.isVisible { window.orderFrontRegardless(); try await Task.sleep(for: .milliseconds(250)) }
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         let target = try XCTUnwrap(content.windows.first { $0.windowID == CGWindowID(window.windowNumber) })
         let configuration = SCStreamConfiguration()

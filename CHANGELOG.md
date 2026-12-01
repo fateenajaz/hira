@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0 — 2026-12-01
+
+- Compact chat keeps a fixed height and scrolls as messages arrive.
+- Name recall checks the user’s introductions in the current conversation and explicitly saved names.
+- Choose Apple Intelligence, Codex CLI, Claude CLI, or locally downloaded Qwen models in Conversation settings.
+
 ## 1.5.0 — 2026-12-01
 
 - Recolored the existing app icon in burgundy and smoky gray.

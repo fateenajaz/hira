@@ -1,6 +1,6 @@
 # Hira
 
-[![Install DMG](https://img.shields.io/badge/Install_DMG-24292f?style=for-the-badge&logo=apple)](https://github.com/fateenajaz/hira/releases/download/v1.5.0/Hira-1.5.0-arm64.dmg)
+[![Install DMG](https://img.shields.io/badge/Install_DMG-24292f?style=for-the-badge&logo=apple)](https://github.com/fateenajaz/hira/releases/download/v1.6.0/Hira-1.6.0-arm64.dmg)
 
 Apple silicon · macOS 27 or later
 
@@ -17,12 +17,14 @@ Genuine Hira windows with synthetic demonstration content:
 
 ![Ask Hira panel](Docs/Images/hira-search.png)
 
-![Hira remembering a project name](Docs/Images/hira-response.png)
+![Hira recalling a name in the compact chat](Docs/Images/hira-response.png)
 
 <details>
 <summary>Expanded conversation, Settings and reversible file History</summary>
 
 ![An expanded Hira chat using a saved fact](Docs/Images/hira-conversation.png)
+
+![Local model selection and recommended download](Docs/Images/hira-providers.png)
 
 ![Hira Settings](Docs/Images/hira-settings.png)
 
@@ -34,7 +36,7 @@ Genuine Hira windows with synthetic demonstration content:
 
 ## Features
 
-- Scroll through the conversation in either panel size. Click outside to hide it, reopen it to resume, or type **“new chat”** to start fresh.
+- Scroll through the conversation in either panel size. The chat stays the same height as messages arrive. Click outside to hide it, reopen it to resume, or type **“new chat”** to start fresh.
 - Ask follow-up questions using the on-device model. Say **“remember that my project is called Cedar”** to save a fact on this Mac across chats. Review or remove saved facts under **Settings → Conversation**.
 - Expand the panel for longer replies. Adjust Liquid Glass transparency in **Settings → Appearance**.
 - Deterministic routes for common commands, with typed planning for multi-step tasks.
@@ -48,11 +50,19 @@ Genuine Hira windows with synthetic demonstration content:
 - Long UI tasks renew their inactivity deadline after verified progress. Model context retries use a fresh session and preserve the current task goal.
 - Ask, Smart and Auto approval modes, plus configurable settings and global shortcut.
 
+## Chat providers
+
+Choose **Settings → Conversation → Chat model**. Apple Intelligence is the default. Codex CLI and Claude CLI use your existing CLI login and send the request and relevant context to that provider. Install the CLI in a standard Homebrew location or `~/.local/bin` and sign in from Terminal.
+
+For offline chat, select **Local model (Ollama)**, start Ollama, and choose **Download model**. Hira shows the download size and recommends a model for your Mac’s unified memory. The choices range from Qwen2.5 1.5B on smaller Macs to 32B on machines with at least 48 GB. Downloads require internet access. Subsequent chats use the local Ollama server. [Model sizes and licenses](https://ollama.com/library/qwen2.5).
+
+Provider selection applies to conversations, document answers, and request routing. Native commands and approvals stay in Hira. Multi-step planning and visual reasoning still use Apple Intelligence.
+
 ## Requirements
 
 - macOS **27.0 or later** (the project's current deployment target).
 - An Apple silicon Mac eligible for Apple Intelligence, with Apple Intelligence
-  enabled and the on-device model downloaded, for conversation and model planning.
+  enabled and the on-device model downloaded for Apple-backed features.
 - Xcode **27.0** and its macOS SDK to build from source.
 
 Model availability also depends on supported language and system configuration.
@@ -60,9 +70,9 @@ Deterministic commands do not require a model inference round trip.
 
 ## Installation
 
-Download the [Hira disk image](https://github.com/fateenajaz/hira/releases/download/v1.5.0/Hira-1.5.0-arm64.dmg),
+Download the [Hira disk image](https://github.com/fateenajaz/hira/releases/download/v1.6.0/Hira-1.6.0-arm64.dmg),
 open it, and drag Hira into Applications. You can also download the
-[ready-to-run app as a ZIP](https://github.com/fateenajaz/hira/releases/download/v1.5.0/Hira-1.5.0-arm64.zip)
+[ready-to-run app as a ZIP](https://github.com/fateenajaz/hira/releases/download/v1.6.0/Hira-1.6.0-arm64.zip)
 and extract it into Applications. Both downloads require Apple silicon and macOS 27 or later.
 The app is ad-hoc signed and unnotarized. macOS may require approval in
 System Settings → Privacy & Security on first launch.
@@ -101,7 +111,7 @@ macOS protections. Grant permissions yourself in System Settings when needed.
 
 ## Privacy and security
 
-Inference runs on the Mac. Conversations, History, bookmarks and recovery metadata
+Apple Intelligence and Ollama run inference on the Mac. When selected, Codex CLI and Claude CLI send chat inputs to their configured provider. Conversations, History, bookmarks and recovery metadata
 are stored locally, and temporary visual observations are deleted after use.
 Recovery retains file contents needed for Undo; its default retention is 30 days.
 Supported Undo checks the current state before restoring data.

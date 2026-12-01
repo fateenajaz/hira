@@ -192,9 +192,17 @@ enum DeterministicCommands {
 /// structured model call (with bounded repair) → TaskPlanner only when the request needs several steps.
 @MainActor
 final class InteractionRouter {
-    let model: any RoutingModel
+    private let defaultModel: any RoutingModel
+    private let alternative: AlternativeModel?
+    var model: any RoutingModel {
+        if let alternative, alternative.settings.chatProvider != .apple { return alternative }
+        return defaultModel
+    }
     private(set) var lastSource: RouteSource = .deterministic
-    init(model: any RoutingModel) { self.model = model }
+    init(model: any RoutingModel, alternative: AlternativeModel? = nil) {
+        self.defaultModel = model
+        self.alternative = alternative
+    }
 
     /// Model-free part of routing. Returns nil when the model is needed.
     func quickRoute(_ input: String, environment: QuickIntentDetector.Environment) -> InteractionIntent? {
@@ -234,9 +242,9 @@ final class InteractionRouter {
         }
         lastSource = .model
         let result = try await PerformanceMonitor.shared.measure(.model, operation: "interaction_router") {
-            try await model.route(input: input, context: context, onPartialReply: onPartialReply)
+            try await model.route(input: input, context: model is AlternativeModel ? conversationContext : context, onPartialReply: onPartialReply)
         }
-        if result.kind == .conversation, !answerContext.isEmpty {
+        if result.kind == .conversation, !answerContext.isEmpty, !(model is AlternativeModel) {
             let answer = try await model.converse(input: input, context: conversationContext, onPartialReply: onPartialReply)
             return .conversation(answer)
         }

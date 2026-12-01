@@ -39,7 +39,6 @@ struct CommandSurfaceView: View {
     let focus: CommandSurfaceFocus
     let onContentSize: (CGSize) -> Void
     let onDismiss: () -> Void
-    @State private var contentHeight: CGFloat = 45
     @FocusState private var inputFocused: Bool
     private var expanded: Bool { focus.expanded }
 
@@ -137,9 +136,9 @@ struct CommandSurfaceView: View {
             .defaultScrollAnchor(.bottom)
             .defaultScrollAnchor(.top, for: .alignment)
             .scrollBounceBehavior(.basedOnSize)
-            .onScrollGeometryChange(for: CGFloat.self) { $0.contentSize.height } action: { _, height in contentHeight = height }
+            .scrollIndicators(.visible)
 
-            .frame(height: expanded ? max(100, min(CommandSurfaceLayout.expandedReplyHeight, focus.visibleSize.height * 0.75 - 160)) : min(max(contentHeight, 45), CommandSurfaceLayout.maximumReplyHeight))
+            .frame(height: expanded ? max(100, min(CommandSurfaceLayout.expandedReplyHeight, focus.visibleSize.height * 0.75 - 160)) : max(64, min(180, focus.visibleSize.height * 0.75 - 160)))
         } accessory: {
             if !isCard, let collapsed = controller.collapsedResult, controller.prompt.isEmpty {
                 CollapsedResultChip(result: collapsed) { id in controller.undo(transactionID: id) }

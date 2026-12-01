@@ -87,6 +87,47 @@ private func step(_ order: Int, _ capability: AgentCapability, _ arguments: Task
 
 @MainActor
 final class HiraV13ConversationTests: XCTestCase {
+    func testNameRecallUsesUserIntroductionAndHonorsReset() {
+        let session = ConversationSession(settings: isolatedSettings())
+        session.recordUser("im fateen")
+        XCTAssertEqual(session.nameAnswer(to: "what is my name"), "Your name is Fateen.")
+        session.recordAssistant("Hello, Fateen.")
+        XCTAssertEqual(session.nameAnswer(to: "whats my name"), "Your name is Fateen.")
+        session.recordUser("Call me Noor.")
+        XCTAssertEqual(session.nameAnswer(to: "What's my name?"), "Your name is Noor.")
+        session.reset()
+        XCTAssertFalse(session.nameAnswer(to: "what is my name")!.contains("Noor"))
+    }
+
+    func testProviderChoicesFollowMemoryAndPersist() {
+        XCTAssertEqual(LocalChatModel.choices(memory: 8 << 30), [.small])
+        XCTAssertEqual(LocalChatModel.choices(memory: 16 << 30), [.small, .medium])
+        XCTAssertEqual(LocalChatModel.choices(memory: 32 << 30).last, .large)
+        XCTAssertEqual(LocalChatModel.choices(memory: 64 << 30).last, .extraLarge)
+        let defaults = UserDefaults(suiteName: "ProviderTest-" + UUID().uuidString)!
+        let settings = HiraSettings(defaults: defaults)
+        settings.chatProvider = .local
+        settings.localModel = .small
+        XCTAssertEqual(HiraSettings(defaults: defaults).chatProvider, .local)
+        XCTAssertEqual(HiraSettings(defaults: defaults).localModel, .small)
+    }
+
+    func testLiveAlternativeChatProvider() async throws {
+        guard let raw = ProcessInfo.processInfo.environment["HIRA_TEST_CHAT_PROVIDER"],
+              let provider = ChatProvider(rawValue: raw) else { throw XCTSkip("Select a live chat provider to test.") }
+        let settings = isolatedSettings()
+        settings.chatProvider = provider
+        if provider == .local {
+            try await OllamaClient.download(settings.localModel) { _ in }
+        }
+        let model = AlternativeModel(settings: settings)
+        let result = try await model.converse(input: "What is the project called? Reply with its name.", context: "The user named the project Cedar.") { _ in }
+        XCTAssertTrue(result.lowercased().contains("cedar"), result)
+        let route = try await model.route(input: "What is the project called?", context: "The user named the project Cedar.") { _ in }
+        XCTAssertEqual(route.kind, .conversation)
+        XCTAssertTrue(route.reply.lowercased().contains("cedar"), route.reply)
+    }
+
     func testTranscriptAndSavedFactsHaveSeparateLifetimes() throws {
         let store = try RuntimeStore(inMemory: true)
         let settings = isolatedSettings()

@@ -5,27 +5,37 @@ import UniformTypeIdentifiers
 struct HiraSettingsView: View {
     @Bindable var settings: HiraSettings
     let controller: AgentController
+    @State var selectedTab = 0
 
     var body: some View {
-        TabView {
+        TabView(selection: $selectedTab) {
             GeneralSettingsView(settings: settings)
                 .tabItem { Label("General", systemImage: "gear") }
+                .tag(0)
             ActionsSettingsView(settings: settings)
                 .tabItem { Label("Actions", systemImage: "checkmark.shield") }
+                .tag(1)
             FilesSettingsView(settings: settings, controller: controller)
                 .tabItem { Label("Files", systemImage: "folder") }
+                .tag(2)
             ControlSettingsView(settings: settings, controller: controller)
                 .tabItem { Label("Control", systemImage: "cursorarrow.motionlines") }
+                .tag(3)
             ConversationSettingsView(settings: settings, controller: controller)
                 .tabItem { Label("Conversation", systemImage: "bubble.left.and.text.bubble.right") }
+                .tag(4)
             PrivacySettingsView(settings: settings, controller: controller)
                 .tabItem { Label("Privacy", systemImage: "hand.raised") }
+                .tag(5)
             AppearanceSettingsView(settings: settings)
                 .tabItem { Label("Appearance", systemImage: "paintbrush") }
+                .tag(6)
             AdvancedSettingsView(settings: settings, controller: controller)
                 .tabItem { Label("Advanced", systemImage: "wrench.and.screwdriver") }
+                .tag(7)
             AboutSettingsView()
                 .tabItem { Label("About", systemImage: "info.circle") }
+                .tag(8)
         }
         .frame(width: 740, height: 500)
         .padding(16)
@@ -237,11 +247,67 @@ private struct ControlSettingsView: View {
 }
 
 private struct ConversationSettingsView: View {
+    @State private var download: Task<Void, Never>?
+    @State private var downloadStatus = ""
+    @State private var installed = false
     @State private var memoryError: String?
     @Bindable var settings: HiraSettings
     let controller: AgentController
     var body: some View {
         Form {
+            SettingsSection(title: "Chat model") {
+                Picker("Provider", selection: $settings.chatProvider) {
+                    ForEach(ChatProvider.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }.disabled(download != nil)
+                .onChange(of: settings.chatProvider) { controller.refreshAvailability() }
+                if settings.chatProvider == .local {
+                    Picker("Model", selection: $settings.localModel) {
+                        ForEach(LocalChatModel.choices(), id: \.self) { model in
+                            Text(model.rawValue + " · " + model.downloadSize + (model == .recommended ? " · Recommended" : "")).tag(model)
+                        }
+                    }.disabled(download != nil)
+                    .task(id: settings.localModel) {
+                        installed = false
+                        downloadStatus = ""
+                        let model = settings.localModel
+                        do {
+                            let available = try await OllamaClient.isInstalled(model)
+                            guard !Task.isCancelled, download == nil else { return }
+                            installed = available
+                            if available { downloadStatus = "Ready · " + model.rawValue }
+                        } catch {
+                            if !Task.isCancelled, download == nil { downloadStatus = "Start Ollama to use local models." }
+                        }
+                    }
+                    Text("The recommendation uses this Mac’s unified memory. Install and start Ollama, then download a model. Chats run locally.")
+                    HStack {
+                        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.electron.ollama") {
+                            Button("Open Ollama") { NSWorkspace.shared.open(url) }
+                        } else {
+                            Link("Get Ollama", destination: URL(string: "https://ollama.com/download/mac")!)
+                        }
+                        if download == nil {
+                            Button("Download model") {
+                                let model = settings.localModel
+                                downloadStatus = "Connecting to Ollama…"
+                                download = Task {
+                                    defer { download = nil }
+                                    do {
+                                        try await OllamaClient.download(model) { downloadStatus = $0 }
+                                        installed = true
+                                    }
+                                    catch { downloadStatus = Task.isCancelled ? "Download cancelled." : "Start Ollama and retry. " + error.localizedDescription }
+                                }
+                            }.disabled(installed)
+                        } else { Button("Cancel download") { download?.cancel() } }
+                    }
+                    if !downloadStatus.isEmpty { Text(downloadStatus).font(.caption) }
+                } else if settings.chatProvider != .apple {
+                    Text("Chat requests, relevant history, saved facts and requested document text go to the selected CLI using its existing sign-in.")
+                    Text(settings.chatProvider.executable?.path ?? "Install and sign in to the CLI first.").font(.caption)
+                }
+                Text("Hira handles Mac commands. Multi-step planning and visual control use Apple Intelligence.").font(.caption)
+            }
             SettingsSection(title: "Conversation") {
                 Toggle("Remember recent context for follow-ups", isOn: $settings.conversationContextEnabled)
                 Text("Hira keeps the last few exchanges and the files you just mentioned, so “open it” or “move those” works. This stays in memory and is cleared when Hira quits.")
@@ -270,10 +336,7 @@ private struct ConversationSettingsView: View {
                 Text("Off by default. When on, recent exchanges appear in History; sensitive text is redacted.")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            SettingsSection(title: "Apple Intelligence") {
-                LabeledContent("Model", value: "On-device only")
-                LabeledContent("Status", value: controller.modelStatus)
-            }
+
         }.formStyle(.grouped)
     }
 }
@@ -384,7 +447,7 @@ private struct AboutSettingsView: View {
         VStack(spacing: 12) {
             Image(nsImage: NSApplication.shared.applicationIconImage).resizable().frame(width: 96, height: 96)
             Text("Hira").font(.title.bold())
-            Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.5.0") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "18"))")
+            Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.6.0") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "19"))")
             Text("Local-first AI assistant for macOS.").foregroundStyle(.secondary)
             Text("On-device reasoning. Typed, policy-governed capabilities. macOS privacy protections always apply.")
                 .multilineTextAlignment(.center).font(.callout).foregroundStyle(.secondary).frame(maxWidth: 420)

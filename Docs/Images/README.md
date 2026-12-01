@@ -1,7 +1,7 @@
 # Application screenshots
 
 These captures show genuine Hira windows with disposable demonstration data.
-The chat saves a synthetic project name, lists saved facts, and asks the local Foundation Model to recall the name. The file transaction
+The compact chat recalls a synthetic user name. The expanded chat saves a demo project name and asks the local Foundation Model to recall it. The provider screenshot shows the local model picker. The file transaction
 uses synthetic notes in a temporary folder. Settings and History use isolated
 preferences and in-memory persistence, never the user's conversation history.
 

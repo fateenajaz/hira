@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import NaturalLanguage
 
 struct ConversationTurn: Codable, Sendable, Equatable, Identifiable {
     enum Role: String, Codable, Sendable { case user, assistant }
@@ -48,6 +49,52 @@ final class ConversationSession {
 
     func recordUser(_ text: String) { append(ConversationTurn(role: .user, text: text)) }
     func recordAssistant(_ text: String) { append(ConversationTurn(role: .assistant, text: text)) }
+
+    func nameAnswer(to input: String) -> String? {
+        func name(in text: String, pattern: String) -> String? {
+            let text = text.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ".!")))
+                .replacingOccurrences(of: "’", with: "'")
+            guard let expression = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
+                  let match = expression.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+                  let range = Range(match.range(at: 1), in: text) else { return nil }
+            let value = String(text[range])
+            return value == value.lowercased() ? value.capitalized : value
+        }
+        let explicit = #"^(?:remember that )?(?:my name is|call me) ([\p{L}][\p{L}' -]{0,60})$"#
+        let casual = #"^(?:im|i'm|i am) ([\p{L}][\p{L}'-]{0,35})$"#
+        func isPersonalName(_ value: String) -> Bool {
+            let introduction = "My friend is " + value
+            let tagger = NLTagger(tagSchemes: [.nameTypeOrLexicalClass])
+            tagger.string = introduction
+            return tagger.tag(at: introduction.index(before: introduction.endIndex), unit: .word,
+                              scheme: .nameTypeOrLexicalClass).0 == .personalName
+        }
+        if let value = name(in: input, pattern: #"^my name is ([\p{L}][\p{L}' -]{0,60})$"#) {
+            return "Hello, " + value + "."
+        }
+        if let value = name(in: input, pattern: casual), isPersonalName(value) { return "Hello, " + value + "." }
+        let question = input.lowercased().filter { $0.isLetter || $0.isWhitespace }
+            .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard ["whats my name", "what is my name", "do you remember my name", "what did i say my name was"].contains(question) else { return nil }
+        guard settings?.conversationContextEnabled ?? true else { return "Chat context is turned off in Conversation settings." }
+        var lastReply = ""
+        var possibleName: String?
+        for turn in transcript.reversed() {
+            if turn.role == .assistant { lastReply = turn.text; continue }
+            if let value = name(in: turn.text, pattern: explicit) { return "Your name is " + value + "." }
+            if let value = name(in: turn.text, pattern: casual) {
+                let greeting = #"(?i)\b(?:hello|hi|hey|meet you|welcome)[,! ]+“?"#
+                if isPersonalName(value) || lastReply.range(of: greeting + NSRegularExpression.escapedPattern(for: value) + #"\b"#, options: .regularExpression) != nil {
+                    return "Your name is " + value + "."
+                }
+                if possibleName == nil { possibleName = value }
+            }
+            lastReply = ""
+        }
+        if let value = memories.reversed().compactMap({ name(in: $0, pattern: explicit) }).first { return "Your name is " + value + "." }
+        if let possibleName { return "Did you mean that your name is " + possibleName + "?" }
+        return "I don’t have your name yet. You can tell me by saying “my name is …”."
+    }
 
     func noteFiles(_ paths: [String]) {
         let cleaned = paths.map { FileService.trimmedFolder($0) }.filter { !$0.isEmpty }

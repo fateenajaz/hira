@@ -27,13 +27,35 @@ final class DocumentationCaptureTests: XCTestCase {
         command.show()
         try await capture(command.panel, name: "hira-search", output: output)
 
-        controller.prompt = "What is recursion? Explain briefly."
-        await controller.run()
-        let deadline = Date().addingTimeInterval(60)
-        while controller.isBusy && Date() < deadline { try await Task.sleep(for: .milliseconds(100)) }
-        XCTAssertFalse(controller.isBusy)
-        XCTAssertFalse(controller.reply.isEmpty, "A real model answer is required for the capture")
+        func submit(_ query: String) async throws {
+            controller.prompt = query
+            await controller.run()
+            let deadline = Date().addingTimeInterval(60)
+            while controller.isBusy && Date() < deadline { try await Task.sleep(for: .milliseconds(100)) }
+            XCTAssertFalse(controller.isBusy)
+            XCTAssertFalse(controller.reply.isEmpty)
+        }
+        try await submit("Remember that my demo project is called Cedar.")
+        try await submit("What do you remember?")
         try await capture(command.panel, name: "hira-response", output: output)
+        command.focus.expanded = true
+        try await submit("What is my demo project called?")
+        XCTAssertTrue(controller.reply.localizedCaseInsensitiveContains("Cedar"), controller.reply)
+        try await capture(command.panel, name: "hira-conversation", output: output)
+        if let path = ProcessInfo.processInfo.environment["HIRA_DOCUMENTATION_FIXTURE"] {
+            let url = URL(fileURLWithPath: path)
+            let id = try XCTUnwrap(Bundle(url: url)?.bundleIdentifier)
+            XCTAssertEqual(id, "com.fateen.HiraAcceptanceFixture")
+            let running = NSRunningApplication.runningApplications(withBundleIdentifier: id)
+            guard running.isEmpty else { throw XCTSkip("The disposable fixture is already running.") }
+            let config = NSWorkspace.OpenConfiguration()
+            config.activates = false
+            let fixture = try await NSWorkspace.shared.openApplication(at: url, configuration: config)
+            defer { if !fixture.isTerminated { fixture.terminate() } }
+            try await submit("Close Hira Acceptance Fixture")
+            XCTAssertEqual(controller.reply, "Quit Hira Acceptance Fixture.")
+            XCTAssertTrue(fixture.isTerminated)
+        }
         command.hide()
 
         let presentation = ApplicationPresentationController(showDockPreference: false)

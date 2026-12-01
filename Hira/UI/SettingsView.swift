@@ -237,6 +237,7 @@ private struct ControlSettingsView: View {
 }
 
 private struct ConversationSettingsView: View {
+    @State private var memoryError: String?
     @Bindable var settings: HiraSettings
     let controller: AgentController
     var body: some View {
@@ -245,7 +246,24 @@ private struct ConversationSettingsView: View {
                 Toggle("Remember recent context for follow-ups", isOn: $settings.conversationContextEnabled)
                 Text("Hira keeps the last few exchanges and the files you just mentioned, so “open it” or “move those” works. This stays in memory and is cleared when Hira quits.")
                     .font(.caption).foregroundStyle(.secondary)
-                Button("Forget Current Conversation") { controller.conversation.reset() }
+                Button("Forget Current Conversation") {
+                    controller.dismissResult()
+                    controller.conversation.reset()
+                }.disabled(controller.isRunning)
+            }
+            SettingsSection(title: "Saved Memory") {
+                Text("Say “remember that” followed by a fact to save it on this Mac across chats.")
+                ForEach(controller.conversation.memories, id: \.self) { fact in
+                    HStack {
+                        Text(fact)
+                        Spacer()
+                        Button("Forget") {
+                            do { try controller.conversation.replaceMemories(controller.conversation.memories.filter { $0 != fact }) }
+                            catch { memoryError = error.localizedDescription }
+                        }
+                    }
+                }
+                if let memoryError { Text(memoryError) }
             }
             SettingsSection(title: "Conversation History") {
                 Toggle("Store conversation history", isOn: $settings.storeConversationHistory)
@@ -366,7 +384,7 @@ private struct AboutSettingsView: View {
         VStack(spacing: 12) {
             Image(nsImage: NSApplication.shared.applicationIconImage).resizable().frame(width: 96, height: 96)
             Text("Hira").font(.title.bold())
-            Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.4.2") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "17"))")
+            Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.5.0") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "18"))")
             Text("Local-first AI assistant for macOS.").foregroundStyle(.secondary)
             Text("On-device reasoning. Typed, policy-governed capabilities. macOS privacy protections always apply.")
                 .multilineTextAlignment(.center).font(.callout).foregroundStyle(.secondary).frame(maxWidth: 420)

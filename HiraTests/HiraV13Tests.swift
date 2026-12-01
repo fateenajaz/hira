@@ -87,6 +87,40 @@ private func step(_ order: Int, _ capability: AgentCapability, _ arguments: Task
 
 @MainActor
 final class HiraV13ConversationTests: XCTestCase {
+    func testTranscriptAndSavedFactsHaveSeparateLifetimes() throws {
+        let store = try RuntimeStore(inMemory: true)
+        let settings = isolatedSettings()
+        let session = ConversationSession(store: store, settings: settings)
+        let first = String(repeating: "Cedar ", count: 200)
+        session.recordUser(first)
+        for index in 0..<20 { session.recordAssistant("Turn " + String(index)) }
+        XCTAssertEqual(session.transcript.first?.text, first)
+        XCTAssertTrue(session.answerContext(for: "Where was Cedar mentioned?").contains("Cedar"))
+        try session.replaceMemories(["My editor is Nova."])
+        session.reset()
+        XCTAssertTrue(session.transcript.isEmpty)
+        let reopened = ConversationSession(store: store, settings: settings)
+        XCTAssertTrue(reopened.answerContext(for: "Which editor?").contains("Nova"))
+        settings.conversationContextEnabled = false
+        XCTAssertEqual(reopened.answerContext(for: "Which editor?"), "")
+        try reopened.replaceMemories([])
+        XCTAssertTrue(ConversationSession(store: store, settings: settings).memories.isEmpty)
+    }
+
+    func testQuitCommandCannotFallThroughToLaunch() async {
+        let model = ScriptedRoutingModel()
+        let controller = AgentController(settings: isolatedSettings(), routingModel: model)
+        XCTAssertEqual(DeterministicCommands.match("Close WhatsApp"), .quitApp("whatsapp"))
+        XCTAssertEqual(DeterministicCommands.match("Please don’t close WhatsApp"), .leaveAlone)
+        controller.prompt = "quit Hira nonexistent test app"
+        await controller.run()
+        await waitUntil { !controller.isRunning }
+        XCTAssertTrue(controller.reply.contains("couldn’t find"))
+        XCTAssertEqual(controller.conversation.transcript.map(\.role), [.user, .assistant])
+        XCTAssertTrue(model.inputs.isEmpty)
+        XCTAssertNil(controller.taskOrchestrator.activePlan)
+    }
+
     func testDeterministicHiraCommandsNeverUseTheModel() {
         for phrase in ["undo", "Undo that", "undo that.", "reverse that", "Hira, undo"] {
             XCTAssertEqual(DeterministicCommands.match(phrase), .undoLast, phrase)

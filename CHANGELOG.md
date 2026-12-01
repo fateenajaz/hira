@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0 — 2026-12-01
+
+- Recolored the existing app icon in burgundy and smoky gray.
+- Scroll back through the current chat in either panel size. Type “new chat” to start fresh.
+- Save local facts with “remember that …”, review them in Conversation settings, or ask “what do you remember?”
+- Quit a named running app directly with “close” or “quit”. Hira checks whether the app actually exited.
+
 ## 1.4.2 — 2026-12-01
 
 - Use a single native Liquid Glass edge around the command panel.

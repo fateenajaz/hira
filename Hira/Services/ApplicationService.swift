@@ -98,6 +98,23 @@ final class ApplicationService: ApplicationServicing {
         return index
     }
 
+    static func quitRunningApp(named name: String, workspace: NSWorkspace = .shared) async -> String {
+        let matches = workspace.runningApplications.filter {
+            $0.activationPolicy == .regular && !$0.isTerminated &&
+                [$0.localizedName, $0.bundleIdentifier].compactMap { $0 }.contains { $0.caseInsensitiveCompare(name) == .orderedSame }
+        }
+        guard let app = matches.first else { return "I couldn’t find a running app named “" + name + "”." }
+        guard matches.count == 1 else { return "Several running apps match that name. Use the bundle identifier." }
+        guard app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return "To quit Hira, use its menu bar menu." }
+        let title = app.localizedName ?? name
+        guard app.terminate() else { return "macOS declined the request to quit " + title + "." }
+        for _ in 0..<30 {
+            if app.isTerminated { return "Quit " + title + "." }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return title + " is still running after the quit request. Check for an open dialog."
+    }
+
     func launch(bundleIdentifier: String) async throws {
         guard let url = workspace.urlForApplication(withBundleIdentifier: bundleIdentifier) else {
             throw AutomationError.applicationNotFound

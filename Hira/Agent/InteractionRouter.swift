@@ -3,6 +3,7 @@ import FoundationModels
 
 /// Hira-owned commands resolved without the model.
 enum HiraCommand: Equatable, Sendable {
+    case quitApp(String), remember(String), showMemories, clearMemories, newChat, leaveAlone
     case undoLast
     /// "put them back", "move it back": Undo only when the most recent change is a clear match.
     case putBack
@@ -148,6 +149,17 @@ extension RoutingModel {
 /// Deterministic matching for trivial Hira-owned commands: no model call, no latency.
 enum DeterministicCommands {
     static func match(_ input: String) -> HiraCommand? {
+        let raw = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        if raw.lowercased().hasPrefix("remember that ") { return .remember(String(raw.dropFirst(14))) }
+        let normalized = QuickIntentDetector.normalized(input)
+        let lower = normalized.lowercased().replacingOccurrences(of: "’", with: "'")
+        if ["what do you remember", "show saved memories", "list saved memories"].contains(lower) { return .showMemories }
+        if lower == "forget all saved memories" { return .clearMemories }
+        if lower == "new chat" { return .newChat }
+        if lower.range(of: #"^(?:don't|do not|never) (?:open|launch|close|quit|delete|move|copy|rename)\b"#, options: .regularExpression) != nil { return .leaveAlone }
+        if let match = lower.wholeMatch(of: #/^(?:(?:can|could|would) you (?:please )?)?(?:close|quit|exit) (.+)$/#) {
+            return .quitApp(String(match.1))
+        }
         var text = input.lowercased().trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
         for filler in ["hey hira ", "hira, ", "hira ", "please ", "actually ", "ok ", "okay ", "just ", "no, ", "no "] where text.hasPrefix(filler) {
             text.removeFirst(filler.count)
@@ -207,14 +219,15 @@ final class InteractionRouter {
         }
     }
 
-    func route(_ input: String, context: String, environment: QuickIntentDetector.Environment = .init(),
+    func route(_ input: String, context: String, answerContext: String = "", environment: QuickIntentDetector.Environment = .init(),
                onPartialReply: @escaping @MainActor (String) -> Void = { _ in }) async throws -> InteractionIntent {
         if let quick = quickRoute(input, environment: environment) { return quick }
+        let conversationContext = [context, answerContext].filter { !$0.isEmpty }.joined(separator: "\n")
         // Obvious questions and follow-ups skip classification: one plain streamed answer.
         if ConversationDetector.isObviouslyConversational(input) {
             lastSource = .conversation
             let reply = try await PerformanceMonitor.shared.measure(.model, operation: "conversation answer") {
-                try await model.converse(input: input, context: context, onPartialReply: onPartialReply)
+                try await model.converse(input: input, context: conversationContext, onPartialReply: onPartialReply)
             }
             let trimmed = reply.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmed.isEmpty { return .conversation(trimmed) }
@@ -222,6 +235,10 @@ final class InteractionRouter {
         lastSource = .model
         let result = try await PerformanceMonitor.shared.measure(.model, operation: "interaction_router") {
             try await model.route(input: input, context: context, onPartialReply: onPartialReply)
+        }
+        if result.kind == .conversation, !answerContext.isEmpty {
+            let answer = try await model.converse(input: input, context: conversationContext, onPartialReply: onPartialReply)
+            return .conversation(answer)
         }
         let intent = Self.intent(from: result, input: input, context: context)
         guard case .simpleAction(let routed, let status) = intent else { return intent }

@@ -39,6 +39,7 @@ struct CommandSurfaceView: View {
     let focus: CommandSurfaceFocus
     let onContentSize: (CGSize) -> Void
     let onDismiss: () -> Void
+    @State private var contentHeight: CGFloat = 45
     @FocusState private var inputFocused: Bool
     private var expanded: Bool { focus.expanded }
 
@@ -114,23 +115,43 @@ struct CommandSurfaceView: View {
                            isDisabled: controller.isBusy && !controller.isRunning,
                            onSubmit: submit) {
             // The header spinner marks a streaming answer; while thinking, the thinking row has its own.
-            SiriCardHeader(query: controller.lastQuery, isWorking: isWorking && !controller.reply.isEmpty, expanded: expanded,
+            SiriCardHeader(query: "", isWorking: isWorking && !controller.reply.isEmpty, expanded: expanded,
                            onClose: close, onToggleExpand: { focus.expanded.toggle() })
         } content: {
-            if expanded {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 12) { cardContent }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 12) {
+                    ForEach(controller.conversation.transcript.prefix(controller.transcriptStart)) { turn in
+                        if turn.role == .user {
+                            userMessage(turn.text)
+                        } else {
+                            ReplyText(reply: turn.text)
+                        }
+                    }
+                    if !controller.lastQuery.isEmpty {
+                        userMessage(controller.conversation.transcript.dropFirst(controller.transcriptStart).first?.text ?? controller.lastQuery)
+                    }
+                    cardContent
                 }
-                .frame(height: max(100, min(CommandSurfaceLayout.expandedReplyHeight, focus.visibleSize.height * 0.75 - 160)))
-            } else {
-                cardContent
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .defaultScrollAnchor(.bottom)
+            .defaultScrollAnchor(.top, for: .alignment)
+            .scrollBounceBehavior(.basedOnSize)
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentSize.height } action: { _, height in contentHeight = height }
+
+            .frame(height: expanded ? max(100, min(CommandSurfaceLayout.expandedReplyHeight, focus.visibleSize.height * 0.75 - 160)) : min(max(contentHeight, 45), CommandSurfaceLayout.maximumReplyHeight))
         } accessory: {
             if !isCard, let collapsed = controller.collapsedResult, controller.prompt.isEmpty {
                 CollapsedResultChip(result: collapsed) { id in controller.undo(transactionID: id) }
             }
         }
+    }
+
+    private func userMessage(_ text: String) -> some View {
+        Text(text)
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .background(.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+            .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
     /// Close: stop work in progress, otherwise put the answer away (it stays in History).
@@ -150,13 +171,7 @@ struct CommandSurfaceView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityRepresentation { Text(ReplyFormatting.plainText(controller.reply)) }
-                if expanded {
-                    reply
-                } else {
-                    ScrollView { reply }
-                        .frame(maxHeight: CommandSurfaceLayout.maximumReplyHeight)
-                        .scrollBounceBehavior(.basedOnSize)
-                }
+                reply
             }
             if let clarification = controller.clarification {
                 Text(clarification.question).fontWeight(.semibold)

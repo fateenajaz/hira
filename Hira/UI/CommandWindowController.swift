@@ -161,11 +161,6 @@ final class CommandWindowController {
     func hide() {
         clickMonitors.forEach(NSEvent.removeMonitor)
         clickMonitors.removeAll()
-        // A finished task's result does not persist into the next summon; running work continues
-        // and pending approvals stay pending, visible again on the next summon.
-        if !controller.isRunning, !CommandSurfaceView.hasInlineRequest(controller) {
-            controller.dismissResult()
-        }
         panel.orderOut(nil)
         visibilityChanged(false)
     }

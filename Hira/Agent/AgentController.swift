@@ -33,6 +33,7 @@ final class AgentController {
     /// Minimal live status: "Thinking…", "Opening…", "Moving…". Nil when nothing is pending.
     private(set) var statusText: String?
     /// The request the current result answers, shown faintly above it.
+    private(set) var transcriptStart = 0
     private(set) var lastQuery = ""
     private(set) var clarification: AssistantClarification?
     /// One-line outcome of a Hira-owned command, e.g. "Undid: Moved 12 items to Screenshots".
@@ -262,7 +263,8 @@ final class AgentController {
         clarification = nil
         switch current.resume {
         case .fill(let action, let slot):
-            beginInteraction(query: lastQuery)
+            beginInteraction(query: option)
+            conversation.recordUser(option)
             interaction = Task { @MainActor [weak self] in
                 await self?.perform(action.filling(slot, with: option), status: InteractionRouter.defaultStatus(for: action.kind),
                                     input: current.question)
@@ -315,6 +317,7 @@ final class AgentController {
         lastTaskID = nil
         interactionKind = .none
         lastQuery = String(query.prefix(300))
+        transcriptStart = conversation.transcript.count
         interactionStart = .now
         sawFirstText = false
         taskOrchestrator.dismissResult()
@@ -329,24 +332,28 @@ final class AgentController {
     }
 
     private func process(_ request: String, pending: PendingInput?) async {
+        let context = conversation.promptContext()
+        let answerContext = conversation.answerContext(for: request)
+        conversation.recordUser(request)
+        defer {
+            if let errorMessage { conversation.recordAssistant(errorMessage) }
+            else if let notice { conversation.recordAssistant(notice) }
+        }
         if let command = DeterministicCommands.match(request) {
-            isThinking = false
+            defer { isThinking = false; statusText = nil }
             await execute(command)
             return
         }
         // The answer to a question Hira just asked ("Where should I move it?" → "University").
         if let pending, !Self.looksLikeNewRequest(request, environment: routingEnvironment) {
-            conversation.recordUser(request)
             await perform(Self.answering(pending, with: request), status: InteractionRouter.defaultStatus(for: pending.action.kind),
                           input: request)
             return
         }
         defer { if taskOrchestrator.isPreparing == false && !taskOrchestrator.isActive { statusText = nil }; isThinking = false }
-        let context = conversation.promptContext()
         do {
             // Obvious actions and Hira commands resolve without any model call.
             if let quick = router.quickRoute(request, environment: routingEnvironment) {
-                conversation.recordUser(request)
                 try await handle(quick, input: request)
                 return
             }
@@ -357,8 +364,7 @@ final class AgentController {
             }
             isThinking = true
             statusText = "Thinking…"
-            conversation.recordUser(request)
-            let intent = try await router.route(request, context: context, environment: routingEnvironment) { [weak self] partial in
+            let intent = try await router.route(request, context: context, answerContext: answerContext, environment: routingEnvironment) { [weak self] partial in
                 guard let self, self.isThinking else { return }
                 if !self.sawFirstText {
                     self.sawFirstText = true
@@ -491,6 +497,37 @@ final class AgentController {
     private func execute(_ command: HiraCommand) async {
         interactionKind = .hiraCommand
         switch command {
+        case .newChat:
+            conversation.reset()
+            isThinking = false
+            dismissResult()
+        case .quitApp(let target):
+            let name = ["it", "that app", "the app"].contains(target)
+                ? (settings.conversationContextEnabled ? conversation.referents.lastApplication : nil) : target
+            if let name {
+                reply = await ApplicationService.quitRunningApp(named: name)
+            } else { reply = "Which running app should I quit? Say “quit” followed by its name." }
+            conversation.recordAssistant(reply)
+        case .leaveAlone:
+            reply = "Okay. I left it alone."
+            conversation.recordAssistant(reply)
+        case .showMemories:
+            reply = conversation.memories.isEmpty ? "You have no saved memories." : conversation.memories.joined(separator: "\n")
+            conversation.recordAssistant(reply)
+        case .remember(let fact):
+            do {
+                if fact.count > 500 || conversation.memories.count >= 100 {
+                    reply = "Saved memory holds 100 facts of up to 500 characters each."
+                } else {
+                    if !conversation.memories.contains(fact) { try conversation.replaceMemories(conversation.memories + [fact]) }
+                    reply = "Remembered: " + fact
+                }
+            } catch { reply = error.localizedDescription }
+            conversation.recordAssistant(reply)
+        case .clearMemories:
+            do { try conversation.replaceMemories([]); reply = "Cleared saved memories." }
+            catch { reply = error.localizedDescription }
+            conversation.recordAssistant(reply)
         case .undoLast:
             isThinking = true
             statusText = "Undoing…"
@@ -515,7 +552,6 @@ final class AgentController {
                 "• " + app.displayName + (app.isFrontmost ? " (active)" : "")
             }
             reply = names.isEmpty ? "No regular apps are running." : names.joined(separator: "\n")
-            conversation.recordUser(lastQuery)
             conversation.recordAssistant(reply)
         case .openSettings:
             onOpenSettings()

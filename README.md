@@ -1,6 +1,6 @@
 # Hira
 
-[![Install DMG](https://img.shields.io/badge/Install_DMG-24292f?style=for-the-badge&logo=apple)](https://github.com/fateenajaz/hira/releases/download/v1.4.2/Hira-1.4.2-arm64.dmg)
+[![Install DMG](https://img.shields.io/badge/Install_DMG-24292f?style=for-the-badge&logo=apple)](https://github.com/fateenajaz/hira/releases/download/v1.5.0/Hira-1.5.0-arm64.dmg)
 
 Apple silicon · macOS 27 or later
 
@@ -17,10 +17,12 @@ Genuine Hira windows with synthetic demonstration content:
 
 ![Ask Hira panel](Docs/Images/hira-search.png)
 
-![On-device conversational answer](Docs/Images/hira-response.png)
+![Hira remembering a project name](Docs/Images/hira-response.png)
 
 <details>
-<summary>Settings and reversible file History</summary>
+<summary>Expanded conversation, Settings and reversible file History</summary>
+
+![An expanded Hira chat using a saved fact](Docs/Images/hira-conversation.png)
 
 ![Hira Settings](Docs/Images/hira-settings.png)
 
@@ -32,13 +34,15 @@ Genuine Hira windows with synthetic demonstration content:
 
 ## Features
 
-- Natural conversations and contextual follow-ups using on-device Apple Foundation Models.
+- Scroll through the conversation in either panel size. Click outside to hide it, reopen it to resume, or type **“new chat”** to start fresh.
+- Ask follow-up questions using the on-device model. Say **“remember that my project is called Cedar”** to save a fact on this Mac across chats. Review or remove saved facts under **Settings → Conversation**.
+- Expand the panel for longer replies. Adjust Liquid Glass transparency in **Settings → Appearance**.
 - Deterministic routes for common commands, with typed planning for multi-step tasks.
 - File and folder search, creation, move, copy, rename and organization.
 - Universal file access or optional Restricted Folders with security-scoped bookmarks.
 - Recoverable file changes, task-level Undo and persistent History.
 - Calendar and Reminders workflows; Photos duplicate and similarity review.
-- Application launching and registered Shortcuts.
+- Launch apps, list running apps, run registered Shortcuts, or say **“close WhatsApp”** to request a normal quit and check the outcome.
 - Ask **“What’s on my screen?”** for a one-shot description of the active app window. Enable Visual Control and grant Accessibility and Screen Recording in macOS.
 - To operate the frontmost app, try **“In this window, click Settings.”** Hira checks the resulting state after acting.
 - Long UI tasks renew their inactivity deadline after verified progress. Model context retries use a fresh session and preserve the current task goal.
@@ -56,9 +60,9 @@ Deterministic commands do not require a model inference round trip.
 
 ## Installation
 
-Download the [Hira disk image](https://github.com/fateenajaz/hira/releases/download/v1.4.2/Hira-1.4.2-arm64.dmg),
+Download the [Hira disk image](https://github.com/fateenajaz/hira/releases/download/v1.5.0/Hira-1.5.0-arm64.dmg),
 open it, and drag Hira into Applications. You can also download the
-[ready-to-run app as a ZIP](https://github.com/fateenajaz/hira/releases/download/v1.4.2/Hira-1.4.2-arm64.zip)
+[ready-to-run app as a ZIP](https://github.com/fateenajaz/hira/releases/download/v1.5.0/Hira-1.5.0-arm64.zip)
 and extract it into Applications. Both downloads require Apple silicon and macOS 27 or later.
 The app is ad-hoc signed and unnotarized. macOS may require approval in
 System Settings → Privacy & Security on first launch.

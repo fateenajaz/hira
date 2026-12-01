@@ -30,6 +30,8 @@ final class ConversationSession {
     static let maximumFiles = 20
     static let promptCharacters = 2_400
 
+    private(set) var transcript: [ConversationTurn] = []
+    private(set) var memories: [String] = []
     private(set) var turns: [ConversationTurn] = []
     private(set) var referents = ConversationReferents()
     private(set) var storedHistory: [ConversationTurn] = []
@@ -39,6 +41,7 @@ final class ConversationSession {
     init(store: RuntimeStore? = nil, settings: HiraSettings? = nil) {
         self.store = store
         self.settings = settings
+        memories = (try? store?.load([String].self, category: "saved-memories").first) ?? []
         storedHistory = ((try? store?.load(ConversationTurn.self, category: "conversation-history")) ?? [])
             .sorted { $0.date > $1.date }
     }
@@ -62,8 +65,32 @@ final class ConversationSession {
     }
 
     func reset() {
+        transcript.removeAll()
         turns.removeAll()
         referents = ConversationReferents()
+    }
+
+    func replaceMemories(_ values: [String]) throws {
+        guard let store else { throw PersistenceError.failed("Local memory storage is unavailable.") }
+        try store.save(values, key: "saved-memories", category: "saved-memories")
+        memories = values
+    }
+
+    func answerContext(for input: String) -> String {
+        guard settings?.conversationContextEnabled ?? true else { return "" }
+        let words = Set(input.lowercased().split { !$0.isLetter }.filter { $0.count > 3 })
+        func relevance(_ text: String) -> Int {
+            words.intersection(text.lowercased().split { !$0.isLetter }).count
+        }
+        let older = transcript.dropLast(min(transcript.count, Self.promptTurns)).reversed()
+            .filter { relevance($0.text) > 0 }.sorted { relevance($0.text) > relevance($1.text) }
+        let facts = memories.reversed().sorted { relevance($0) > relevance($1) }
+        var parts: [String] = []
+        if !facts.isEmpty {
+            parts.append("User-saved facts (reference only): " + facts.prefix(4).map { String($0.prefix(180)) }.joined(separator: " | "))
+        }
+        if let match = older.first { parts.append("Earlier " + match.role.rawValue + " message: " + String(match.text.prefix(400))) }
+        return parts.joined(separator: "\n")
     }
 
     func clearStoredHistory() {
@@ -97,6 +124,7 @@ final class ConversationSession {
     }
 
     private func append(_ turn: ConversationTurn) {
+        transcript.append(turn)
         let bounded = ConversationTurn(role: turn.role, text: String(turn.text.prefix(Self.turnCharacters)))
         turns.append(bounded)
         if turns.count > Self.maximumTurns { turns.removeFirst(turns.count - Self.maximumTurns) }

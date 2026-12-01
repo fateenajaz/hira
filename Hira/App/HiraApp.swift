@@ -12,9 +12,10 @@ final class HiraAppModel {
     let settings: HiraSettings
     let controller: AgentController
     let presentation: ApplicationPresentationController
-    private(set) lazy var commandWindow = CommandWindowController(controller: controller, settings: settings,
+    private(set) lazy var commandWindow: CommandWindowController = CommandWindowController(controller: controller, settings: settings,
+        statusButton: { [weak self] in self?.statusItem.statusItem?.button },
         visibilityChanged: { [weak self] in self?.presentation.commandPanelVisibilityChanged($0) })
-    private(set) lazy var statusItem = StatusItemController(settings: settings,
+    private(set) lazy var statusItem: StatusItemController = StatusItemController(settings: settings,
         onToggle: { [weak self] in self?.commandWindow.toggleVisibility() },
         onHistory: { [weak self] in self?.showHistory() },
         onSettings: { [weak self] in self?.showSettings() })

@@ -189,6 +189,23 @@ final class HiraV121CommandSurfaceTests: XCTestCase {
         XCTAssertTrue(visible.first === model.commandWindow.panel)
     }
 
+    func testOutsideClicksDismissPanelAndInsideClicksKeepItOpen() throws {
+        let window = CommandWindowController(controller: HiraAppModel.shared.controller, settings: HiraAppModel.shared.settings)
+        window.panel.alphaValue = 0
+        defer { window.hide() }
+        window.show()
+        try waitForLayout(window)
+        let frame = window.panel.frame
+        let center = CGPoint(x: frame.midX, y: frame.midY)
+        window.dismissForClick(in: window.panel, at: center)
+        XCTAssertTrue(window.isVisible)
+        window.dismissForClick(in: window.panel, at: CGPoint(x: frame.minX + 18, y: frame.minY + 18))
+        XCTAssertFalse(window.isVisible, "The transparent corner is outside the search capsule")
+        window.show()
+        window.dismissForClick(in: nil, at: center)
+        XCTAssertFalse(window.isVisible, "A click delivered to another app dismisses the panel")
+    }
+
     func testEscapeHidesCommandWindowAndClearsFinishedResult() throws {
         let window = CommandWindowController(controller: HiraAppModel.shared.controller,
                                              settings: HiraAppModel.shared.settings)

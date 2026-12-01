@@ -65,9 +65,7 @@ struct CommandSurfaceView: View {
     }
 
     var body: some View {
-        GlassEffectContainer(spacing: 0) {
-            surface
-        }
+        surface
         .frame(width: CommandSurfaceLayout.windowWidth(forVisibleWidth: focus.visibleSize.width, expanded: expanded) - 2 * CommandSurfaceLayout.shadowMargin)
         .padding(CommandSurfaceLayout.shadowMargin)
         .fixedSize(horizontal: false, vertical: true)
@@ -114,7 +112,7 @@ struct CommandSurfaceView: View {
         let isCard = showsResultSurface
         return SiriSurface(text: $controller.prompt, focus: $inputFocused, isCard: isCard, transparency: settings.panelTransparency,
                            isDisabled: controller.isBusy && !controller.isRunning,
-                           beamActive: isCard ? isWorking : inputFocused, onSubmit: submit) {
+                           onSubmit: submit) {
             // The header spinner marks a streaming answer; while thinking, the thinking row has its own.
             SiriCardHeader(query: controller.lastQuery, isWorking: isWorking && !controller.reply.isEmpty, expanded: expanded,
                            onClose: close, onToggleExpand: { focus.expanded.toggle() })

@@ -88,11 +88,15 @@ final class CommandWindowController {
     private var lastScreenFrame: CGRect?
     private var contentSize = CGSize(width: CommandSurfaceLayout.windowWidth(forVisibleWidth: 1440),
                                      height: CommandSurfaceLayout.idleWindowHeight)
+    private var clickMonitors: [Any] = []
+    private let statusButton: () -> NSStatusBarButton?
     private let visibilityChanged: (Bool) -> Void
 
-    init(controller: AgentController, settings: HiraSettings, visibilityChanged: @escaping (Bool) -> Void = { _ in }) {
+    init(controller: AgentController, settings: HiraSettings, statusButton: @escaping () -> NSStatusBarButton? = { nil },
+         visibilityChanged: @escaping (Bool) -> Void = { _ in }) {
         self.controller = controller
         self.settings = settings
+        self.statusButton = statusButton
         self.visibilityChanged = visibilityChanged
         panel = CommandPanel()
         let root = CommandSurfaceView(controller: controller, settings: settings, focus: focus,
@@ -148,12 +152,15 @@ final class CommandWindowController {
         // Hira, so the user's app keeps its menu bar and frontmost status. (makeKeyAndOrderFront does
         // not grant window-server key focus to an inactive app's panel; orderFrontRegardless does.)
         panel.orderFrontRegardless()
+        monitorOutsideClicks()
         visibilityChanged(true)
         panel.makeKey()
         focus.request()
     }
 
     func hide() {
+        clickMonitors.forEach(NSEvent.removeMonitor)
+        clickMonitors.removeAll()
         // A finished task's result does not persist into the next summon; running work continues
         // and pending approvals stay pending, visible again on the next summon.
         if !controller.isRunning, !CommandSurfaceView.hasInlineRequest(controller) {
@@ -161,6 +168,38 @@ final class CommandWindowController {
         }
         panel.orderOut(nil)
         visibilityChanged(false)
+    }
+
+    private func monitorOutsideClicks() {
+        guard clickMonitors.isEmpty else { return }
+        let buttons: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        if let monitor = NSEvent.addLocalMonitorForEvents(matching: buttons, handler: { [weak self] event in
+            guard let self, self.panel.isVisible else { return event }
+            let point = event.window?.convertPoint(toScreen: event.locationInWindow) ?? NSEvent.mouseLocation
+            self.dismissForClick(in: event.window, at: point)
+            return event
+        }) { clickMonitors.append(monitor) }
+        if let monitor = NSEvent.addGlobalMonitorForEvents(matching: buttons, handler: { [weak self] _ in
+            self?.dismissForClick(in: nil, at: NSEvent.mouseLocation)
+        }) { clickMonitors.append(monitor) }
+    }
+
+    func dismissForClick(in window: NSWindow?, at screenPoint: CGPoint) {
+        guard panel.isVisible else { return }
+        if let button = statusButton(), let buttonWindow = button.window,
+           buttonWindow.convertToScreen(button.convert(button.bounds, to: nil)).contains(screenPoint) { return }
+        if window === panel {
+            let margin = CommandSurfaceLayout.shadowMargin
+            let bounds = panel.frame.insetBy(dx: margin, dy: margin)
+            let radius = bounds.height <= CommandSurfaceLayout.capsuleHeight ? bounds.height / 2 : CommandSurfaceLayout.cardCornerRadius
+            if NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius).contains(screenPoint) { return }
+        }
+        hide()
+    }
+
+    isolated deinit {
+        clickMonitors.forEach(NSEvent.removeMonitor)
+        caretObservers.forEach(NotificationCenter.default.removeObserver)
     }
 
     func applyAppearance() {

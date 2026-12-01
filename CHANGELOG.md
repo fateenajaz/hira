@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.2 — 2026-12-01
+
+- Use a single native Liquid Glass edge around the command panel.
+- Dismiss the panel when clicking outside it.
+
 ## 1.4.1 — 2026-12-01
 
 - List open apps directly from macOS.

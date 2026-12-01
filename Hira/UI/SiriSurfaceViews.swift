@@ -34,13 +34,11 @@ struct SiriCapsule<Accessory: View>: View {
     @Binding var text: String
     var focus: FocusState<Bool>.Binding
     var isDisabled = false
-    /// The border beam rides around the capsule while the bar is active (focused).
-    var beamActive = false
     var onSubmit: () -> Void = {}
     @ViewBuilder var accessory: () -> Accessory
 
     var body: some View {
-        SiriSurface(text: $text, focus: focus, isCard: false, isDisabled: isDisabled, beamActive: beamActive,
+        SiriSurface(text: $text, focus: focus, isCard: false, isDisabled: isDisabled,
                     onSubmit: onSubmit, header: { EmptyView() }, content: { EmptyView() }, accessory: accessory)
     }
 }
@@ -56,7 +54,6 @@ struct SiriSurface<Header: View, Content: View, Accessory: View>: View {
     var transparency = 0.45
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     var isDisabled = false
-    var beamActive = false
     var onSubmit: () -> Void = {}
     @ViewBuilder var header: () -> Header
     @ViewBuilder var content: () -> Content
@@ -82,23 +79,11 @@ struct SiriSurface<Header: View, Content: View, Accessory: View>: View {
         .padding(isCard ? CommandSurfaceLayout.cardPadding : 0)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            ZStack {
-                shape.fill(.clear).glassEffect(.clear.interactive(CommandSurfaceLayout.glassIsInteractive), in: shape)
-                shape.fill(style.isDark ? Color.black : Color.white)
-                    .opacity(reduceTransparency ? 1 : 1 - transparency)
-            }
-            .allowsHitTesting(false)
-        }
-        // Rim and depth are glass content (drawn on the glass); modifiers after glassEffect are
-        // composited away inside a GlassEffectContainer.
-        .overlay(shape.strokeBorder(style.rim, lineWidth: CommandSurfaceLayout.rimWidth).allowsHitTesting(false))
-        .overlay {
-            // Edge glow: while the bar is active, and around the card while Hira thinks or works.
-            BorderBeam(colorVariant: .mono, strength: CommandSurfaceLayout.beamStrength, active: beamActive,
-                       dark: style.isDark, cornerRadius: cornerRadius)
+            shape.fill((style.isDark ? Color.black : Color.white).opacity(reduceTransparency ? 1 : 1 - transparency))
+                .glassEffect(.clear.interactive(CommandSurfaceLayout.glassIsInteractive), in: shape)
                 .allowsHitTesting(false)
-                .accessibilityHidden(true)
         }
+        .clipShape(shape)
         .contentShape(shape)
         .shadow(color: style.shadowColor, radius: CommandSurfaceLayout.shadowRadius, y: CommandSurfaceLayout.shadowYOffset)
     }

@@ -513,7 +513,7 @@ final class HiraV131SettingsTests: XCTestCase {
                                "approvalMode", "maximumTaskSteps", "filesystemAccessMode", "collisionPolicy",
                                "semanticControlEnabled", "visualFallbackEnabled", "conversationContextEnabled",
                                "storeConversationHistory", "historyEnabled", "actionSummariesEnabled", "appearance",
-                               "detailedProgress", "undoRecoveryRetention"], "New settings need an effect test here")
+                               "detailedProgress", "undoRecoveryRetention", "panelTransparency"], "New settings need an effect test here")
     }
 
     func testPresenceAndAppearanceSettingsTakeEffect() {

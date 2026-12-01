@@ -105,6 +105,18 @@ final class HiraV13ConversationTests: XCTestCase {
         }
     }
 
+    func testOpenAppsQuestionUsesCurrentMacApplications() async {
+        let controller = AgentController(settings: isolatedSettings(), routingModel: ScriptedRoutingModel())
+        controller.prompt = "what apps are open"
+        await controller.run()
+        await waitUntil { !controller.isRunning && !controller.reply.isEmpty }
+        XCTAssertEqual(controller.interactionKind, .hiraCommand)
+        for app in controller.automation.runningApplications {
+            XCTAssertTrue(controller.reply.contains(app.displayName))
+        }
+        XCTAssertFalse(controller.reply.isEmpty)
+    }
+
     func testConversationIsAnsweredWithoutPlannerOrExecution() async throws {
         let model = ScriptedRoutingModel()
         model.results = [RoutingResult(kind: .conversation, reply: "Recursion is when a function calls itself.")]

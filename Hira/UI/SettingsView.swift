@@ -299,6 +299,11 @@ private struct AppearanceSettingsView: View {
                     Text("Dark").tag(HiraAppearance.dark)
                 }.pickerStyle(.segmented)
             }
+            SettingsSection(title: "Command window") {
+                LabeledContent("Background transparency", value: settings.panelTransparency.formatted(.percent))
+                Slider(value: $settings.panelTransparency, in: 0...0.85, step: 0.05)
+                    .accessibilityLabel("Background transparency")
+            }
         }.formStyle(.grouped)
     }
 }
@@ -361,7 +366,7 @@ private struct AboutSettingsView: View {
         VStack(spacing: 12) {
             Image(nsImage: NSApplication.shared.applicationIconImage).resizable().frame(width: 96, height: 96)
             Text("Hira").font(.title.bold())
-            Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.4.0") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "15"))")
+            Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.4.1") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "16"))")
             Text("Local-first AI assistant for macOS.").foregroundStyle(.secondary)
             Text("On-device reasoning. Typed, policy-governed capabilities. macOS privacy protections always apply.")
                 .multilineTextAlignment(.center).font(.callout).foregroundStyle(.secondary).frame(maxWidth: 420)

@@ -509,6 +509,14 @@ final class AgentController {
             case .nothing:
                 notice = "There’s nothing of Hira’s to put back."
             }
+        case .listRunningApps:
+            _ = automation.refreshRunningApplications()
+            let names = automation.runningApplications.map { app in
+                "• " + app.displayName + (app.isFrontmost ? " (active)" : "")
+            }
+            reply = names.isEmpty ? "No regular apps are running." : names.joined(separator: "\n")
+            conversation.recordUser(lastQuery)
+            conversation.recordAssistant(reply)
         case .openSettings:
             onOpenSettings()
         case .openHistory:

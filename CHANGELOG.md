@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.1 — 2026-12-01
+
+- List open apps directly from macOS.
+- Expand the command window into a larger reading area.
+- Adjust command window transparency in Settings → Appearance.
+
 ## 1.4.0 — 2026-12-01
 
 - Added on-demand active-window descriptions and commands targeting the current window.

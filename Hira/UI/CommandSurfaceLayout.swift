@@ -67,8 +67,9 @@ enum CommandSurfaceLayout {
         return min(available, min(maximumWidth, max(minimumWidth, preferredWidth)))
     }
 
-    static func windowWidth(forVisibleWidth visibleWidth: CGFloat) -> CGFloat {
-        capsuleWidth(forVisibleWidth: visibleWidth) + shadowMargin * 2
+    static func windowWidth(forVisibleWidth visibleWidth: CGFloat, expanded: Bool = false) -> CGFloat {
+        let width = expanded ? min(820, visibleWidth - horizontalScreenInset * 2) : capsuleWidth(forVisibleWidth: visibleWidth)
+        return width + shadowMargin * 2
     }
 
     /// Frame for a window of `size`, horizontally centred, with the capsule at the system-search position.

@@ -6,7 +6,7 @@ enum HiraCommand: Equatable, Sendable {
     case undoLast
     /// "put them back", "move it back": Undo only when the most recent change is a clear match.
     case putBack
-    case openSettings, openHistory, stop, dismiss
+    case openSettings, openHistory, listRunningApps, stop, dismiss
 }
 
 /// What one submitted input turns into.
@@ -152,8 +152,10 @@ enum DeterministicCommands {
         for filler in ["hey hira ", "hira, ", "hira ", "please ", "actually ", "ok ", "okay ", "just ", "no, ", "no "] where text.hasPrefix(filler) {
             text.removeFirst(filler.count)
         }
-        for suffix in [" please", " thanks", " now"] where text.hasSuffix(suffix) { text.removeLast(suffix.count) }
+        for suffix in [" please", " thanks", " right now", " now"] where text.hasSuffix(suffix) { text.removeLast(suffix.count) }
         text = text.trimmingCharacters(in: .whitespaces)
+        let appsQuery = #/^(?:(?:what|which) (?:apps|applications) (?:are (?:currently )?(?:open|running)|do i (?:currently )?have open)|(?:list|show)(?: me)? (?:all )?(?:(?:my|the) )?(?:open|running) (?:apps|applications))(?: (?:right now|on my mac))?$/#
+        if text.wholeMatch(of: appsQuery) != nil { return .listRunningApps }
         let undo: Set<String> = ["undo", "undo that", "undo it", "undo this", "undo last", "undo the last action",
                                  "undo last action", "undo the last change", "undo what you did", "undo that change",
                                  "reverse that", "reverse it", "reverse the last action", "revert that", "revert it",

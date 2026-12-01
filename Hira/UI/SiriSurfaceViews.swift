@@ -1,38 +1,10 @@
 import SwiftUI
 
-/// Siri "Search or Ask" visual language, tuned against the macOS 27 reference. Dark appearance is
-/// near-black glass whose body is darkest at the top and lifts slightly toward the bottom; light
-/// appearance uses the untinted native glass.
 struct SiriSurfaceStyle {
-    /// Dark capsule body, top to bottom. Explicit stops keep the ramp even in perceived brightness
-    /// (measured against the reference: luminance ~1 at the top rising to ~32 at the bottom).
-    static let capsuleGradientWhites: [Double] = [0.0, 0.027, 0.052, 0.076, 0.098]
-    static let capsuleGradientOpacity = 0.95
-
     let colorScheme: ColorScheme
     var isDark: Bool { colorScheme == .dark }
 
-    /// Native Liquid Glass with a minimal black tint, so dark mode reads black rather than grey.
-    var capsuleGlass: Glass { Glass.regular.tint(isDark ? Color.black.opacity(0.6) : nil) }
     var resultGlass: Glass { Glass.regular.tint(isDark ? Color.black.opacity(0.3) : nil) }
-
-    /// The Siri body gradient, drawn explicitly: near-black at the top lifting to dark grey at the
-    /// bottom. It is not left to the glass, whose light response flattens to solid black in some
-    /// window states and over dark backdrops; drawn here it is the default in every state, while
-    /// the remaining translucency still lets the glass transmit a little of what is behind it.
-    var capsuleDepth: LinearGradient {
-        LinearGradient(colors: isDark ? Self.capsuleGradientWhites.map { Color(white: $0).opacity(Self.capsuleGradientOpacity) }
-                                      : [.clear, .clear],
-                       startPoint: .top, endPoint: .bottom)
-    }
-
-    /// The reference result panel is lighter than the capsule and lifts toward its bottom edge.
-    /// The answer card: near-black at the top easing to dark grey, like the Siri card.
-    var cardDepth: LinearGradient {
-        LinearGradient(colors: isDark ? [Color(white: 0.02).opacity(0.94), Color(white: 0.16).opacity(0.92)]
-                                      : [.clear, .clear],
-                       startPoint: .top, endPoint: .bottom)
-    }
 
     var resultDepth: LinearGradient {
         LinearGradient(colors: isDark ? [Color(white: 0.1).opacity(0.88), Color(white: 0.23).opacity(0.88)]
@@ -81,6 +53,8 @@ struct SiriSurface<Header: View, Content: View, Accessory: View>: View {
     @Binding var text: String
     var focus: FocusState<Bool>.Binding
     var isCard: Bool
+    var transparency = 0.45
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     var isDisabled = false
     var beamActive = false
     var onSubmit: () -> Void = {}
@@ -107,7 +81,14 @@ struct SiriSurface<Header: View, Content: View, Accessory: View>: View {
         }
         .padding(isCard ? CommandSurfaceLayout.cardPadding : 0)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(isCard ? style.cardDepth : style.capsuleDepth, in: shape)
+        .background {
+            ZStack {
+                shape.fill(.clear).glassEffect(.clear.interactive(CommandSurfaceLayout.glassIsInteractive), in: shape)
+                shape.fill(style.isDark ? Color.black : Color.white)
+                    .opacity(reduceTransparency ? 1 : 1 - transparency)
+            }
+            .allowsHitTesting(false)
+        }
         // Rim and depth are glass content (drawn on the glass); modifiers after glassEffect are
         // composited away inside a GlassEffectContainer.
         .overlay(shape.strokeBorder(style.rim, lineWidth: CommandSurfaceLayout.rimWidth).allowsHitTesting(false))
@@ -119,9 +100,6 @@ struct SiriSurface<Header: View, Content: View, Accessory: View>: View {
                 .accessibilityHidden(true)
         }
         .contentShape(shape)
-        // Static glass: interactive glass kept animating while the pointer rested on it (measured
-        // 0.5-14% CPU, mean 4.9%, over 30 s). The text field handles focus, caret, and selection.
-        .glassEffect((isCard ? style.resultGlass : style.capsuleGlass).interactive(CommandSurfaceLayout.glassIsInteractive), in: shape)
         .shadow(color: style.shadowColor, radius: CommandSurfaceLayout.shadowRadius, y: CommandSurfaceLayout.shadowYOffset)
     }
 
@@ -169,7 +147,7 @@ struct SiriCardHeader: View {
                 Text(query)
                     .font(.system(size: 14))
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .lineLimit(expanded ? 2 : 1)
                     .padding(.horizontal, 14).padding(.vertical, 7)
                     .background(Color.white.opacity(colorScheme == .dark ? 0.06 : 0.35), in: Capsule())
             }

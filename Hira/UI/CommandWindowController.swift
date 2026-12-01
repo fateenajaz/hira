@@ -69,6 +69,8 @@ final class CommandSurfaceFocus {
     /// The field editor's insertion point in the surface's coordinates (top-left origin), for the
     /// caret glow. Nil when no field in the panel is being edited.
     var caretRect: CGRect?
+    var expanded = false
+    var visibleSize = CGSize(width: 1440, height: 900)
     /// Called after a submission so Cmd+Z targets Hira's last action, not the cleared text.
     var clearTextUndo: () -> Void = {}
 }
@@ -137,7 +139,8 @@ final class CommandWindowController {
         let screen = targetScreen()
         let visible = screen?.visibleFrame ?? panel.screen?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
         lastScreenFrame = screen?.frame
-        contentSize.width = CommandSurfaceLayout.windowWidth(forVisibleWidth: visible.width)
+        focus.visibleSize = visible.size
+        contentSize.width = CommandSurfaceLayout.windowWidth(forVisibleWidth: visible.width, expanded: focus.expanded)
         panel.setFrame(CommandSurfaceLayout.frame(for: contentSize, in: visible), display: false)
         applyAppearance()
         controller.prepareForInput()
@@ -197,8 +200,8 @@ final class CommandWindowController {
     }
 
     private func contentSizeDidChange(_ size: CGSize) {
-        let measured = CGSize(width: contentSize.width, height: size.height.rounded(.up))
-        guard abs(measured.height - panel.frame.height) >= 0.5 else { return }
+        let measured = CGSize(width: size.width.rounded(.up), height: size.height.rounded(.up))
+        guard measured != panel.frame.size else { return }
         contentSize = measured
         panel.setFrame(CommandSurfaceLayout.topAnchoredFrame(from: panel.frame, to: measured),
                        display: panel.isVisible)

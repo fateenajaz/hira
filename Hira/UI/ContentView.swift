@@ -40,7 +40,7 @@ struct CommandSurfaceView: View {
     let onContentSize: (CGSize) -> Void
     let onDismiss: () -> Void
     @FocusState private var inputFocused: Bool
-    @State private var expanded = false
+    private var expanded: Bool { focus.expanded }
 
     /// Settings → Advanced → Show detailed task progress.
     static func stepLineLimit(detailed: Bool) -> Int { detailed ? 3 : 1 }
@@ -68,6 +68,7 @@ struct CommandSurfaceView: View {
         GlassEffectContainer(spacing: 0) {
             surface
         }
+        .frame(width: CommandSurfaceLayout.windowWidth(forVisibleWidth: focus.visibleSize.width, expanded: expanded) - 2 * CommandSurfaceLayout.shadowMargin)
         .padding(CommandSurfaceLayout.shadowMargin)
         .fixedSize(horizontal: false, vertical: true)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { onContentSize($0) }
@@ -80,7 +81,7 @@ struct CommandSurfaceView: View {
         }
         .animation(.snappy(duration: 0.22), value: showsResultSurface)
         .onChange(of: showsResultSurface) { _, showing in
-            if !showing { expanded = false }
+            if !showing { focus.expanded = false }
         }
         .onAppear { inputFocused = true }
         .onChange(of: focus.token) { inputFocused = true }
@@ -111,14 +112,22 @@ struct CommandSurfaceView: View {
     /// Capsule while idle; the answer card once there is something to show. One surface, one field.
     private var surface: some View {
         let isCard = showsResultSurface
-        return SiriSurface(text: $controller.prompt, focus: $inputFocused, isCard: isCard,
+        return SiriSurface(text: $controller.prompt, focus: $inputFocused, isCard: isCard, transparency: settings.panelTransparency,
                            isDisabled: controller.isBusy && !controller.isRunning,
                            beamActive: isCard ? isWorking : inputFocused, onSubmit: submit) {
             // The header spinner marks a streaming answer; while thinking, the thinking row has its own.
             SiriCardHeader(query: controller.lastQuery, isWorking: isWorking && !controller.reply.isEmpty, expanded: expanded,
-                           onClose: close, onToggleExpand: { expanded.toggle() })
+                           onClose: close, onToggleExpand: { focus.expanded.toggle() })
         } content: {
-            cardContent
+            if expanded {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) { cardContent }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(height: max(100, min(CommandSurfaceLayout.expandedReplyHeight, focus.visibleSize.height * 0.75 - 160)))
+            } else {
+                cardContent
+            }
         } accessory: {
             if !isCard, let collapsed = controller.collapsedResult, controller.prompt.isEmpty {
                 CollapsedResultChip(result: collapsed) { id in controller.undo(transactionID: id) }
@@ -139,16 +148,17 @@ struct CommandSurfaceView: View {
         Group {
             inlineContent
             if !controller.reply.isEmpty, controller.taskOrchestrator.pendingApproval == nil {
-                ScrollView {
-                    ReplyText(reply: controller.reply)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .fixedSize(horizontal: false, vertical: true)
+                let reply = ReplyText(reply: controller.reply)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityRepresentation { Text(ReplyFormatting.plainText(controller.reply)) }
+                if expanded {
+                    reply
+                } else {
+                    ScrollView { reply }
+                        .frame(maxHeight: CommandSurfaceLayout.maximumReplyHeight)
+                        .scrollBounceBehavior(.basedOnSize)
                 }
-                .frame(maxHeight: expanded ? CommandSurfaceLayout.expandedReplyHeight : CommandSurfaceLayout.maximumReplyHeight)
-                .scrollBounceBehavior(.basedOnSize)
-                // Assistive technologies see one plain text that follows the stream; the selectable text
-                // view otherwise leaves a stale first-chunk copy that VoiceOver would read.
-                .accessibilityRepresentation { Text(ReplyFormatting.plainText(controller.reply)) }
             }
             if let clarification = controller.clarification {
                 Text(clarification.question).fontWeight(.semibold)

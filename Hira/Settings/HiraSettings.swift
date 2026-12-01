@@ -105,6 +105,7 @@ final class HiraSettings {
         static let actionSummariesEnabled = "settings.actionSummariesEnabled"
         static let semanticControlEnabled = "settings.semanticControlEnabled"
         static let visualFallbackEnabled = "settings.visualFallbackEnabled"
+        static let panelTransparency = "settings.panelTransparency"
         static let appearance = "settings.appearance"
         static let detailedProgress = "settings.detailedProgress"
         static let maximumTaskSteps = "settings.maximumTaskSteps"
@@ -148,6 +149,7 @@ final class HiraSettings {
     var actionSummariesEnabled: Bool { didSet { save(actionSummariesEnabled, Key.actionSummariesEnabled) } }
     var semanticControlEnabled: Bool { didSet { save(semanticControlEnabled, Key.semanticControlEnabled) } }
     var visualFallbackEnabled: Bool { didSet { save(visualFallbackEnabled, Key.visualFallbackEnabled) } }
+    var panelTransparency: Double { didSet { save(panelTransparency, Key.panelTransparency) } }
     var appearance: HiraAppearance { didSet {
         save(appearance.rawValue, Key.appearance)
         NotificationCenter.default.post(name: .hiraPresenceChanged, object: nil)
@@ -186,6 +188,7 @@ final class HiraSettings {
         actionSummariesEnabled = defaults.object(forKey: Key.actionSummariesEnabled) as? Bool ?? true
         semanticControlEnabled = defaults.object(forKey: Key.semanticControlEnabled) as? Bool ?? true
         visualFallbackEnabled = defaults.object(forKey: Key.visualFallbackEnabled) as? Bool ?? true
+        panelTransparency = min(0.85, max(0, defaults.object(forKey: Key.panelTransparency) as? Double ?? 0.45))
         appearance = defaults.string(forKey: Key.appearance).flatMap(HiraAppearance.init) ?? .system
         detailedProgress = defaults.object(forKey: Key.detailedProgress) as? Bool ?? false
         maximumTaskSteps = defaults.object(forKey: Key.maximumTaskSteps) as? Int ?? 12

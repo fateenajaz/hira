@@ -136,6 +136,13 @@ final class HiraV121CommandSurfaceTests: XCTestCase {
         XCTAssertTrue(window.panel.sheets.isEmpty)
         XCTAssertFalse(NSApp.windows.contains { $0.isVisible && $0.className.contains("Alert") })
 
+        let compact = window.panel.frame
+        window.focus.expanded = true
+        try waitForLayout(window) { $0.panel.frame.height > compact.height + 60 }
+        XCTAssertGreaterThanOrEqual(window.panel.frame.width, compact.width)
+        window.focus.expanded = false
+        try waitForLayout(window) { abs($0.panel.frame.height - compact.height) < 1 && $0.panel.frame.width == compact.width }
+
         controller.dismissResult()
         try waitForLayout(window) { abs($0.panel.frame.height - CommandSurfaceLayout.idleWindowHeight) < 1 }
         XCTAssertEqual(window.panel.frame, idle)
@@ -153,15 +160,19 @@ final class HiraV121CommandSurfaceTests: XCTestCase {
             "Interactive glass kept animating under a resting pointer (measured mean 4.9% CPU)")
     }
 
-    func testDarkCapsuleIsAGradientNotSolidBlack() {
-        // The gradient is drawn explicitly so it is the default in every window state; it must never
-        // regress to a flat colour (the "solid black" capsule seen when the glass lift flattened).
-        let whites = SiriSurfaceStyle.capsuleGradientWhites
-        XCTAssertGreaterThanOrEqual(whites.count, 3)
-        XCTAssertEqual(whites, whites.sorted(), "Darkest at the top, lifting toward the bottom")
-        XCTAssertGreaterThan((whites.last ?? 0) - (whites.first ?? 0), 0.07, "Visible top-to-bottom lift")
-        XCTAssertGreaterThanOrEqual(SiriSurfaceStyle.capsuleGradientOpacity, 0.9,
-            "Opaque enough that glass state cannot flatten it")
+    func testPanelTransparencyPersistsAndExpandedWidthFitsTheScreen() throws {
+        let suite = "Hira.AppearanceTests." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = HiraSettings(defaults: defaults)
+        XCTAssertEqual(settings.panelTransparency, 0.45)
+        settings.panelTransparency = 0
+        XCTAssertEqual(HiraSettings(defaults: defaults).panelTransparency, 0)
+        settings.panelTransparency = 0.75
+        XCTAssertEqual(HiraSettings(defaults: defaults).panelTransparency, 0.75)
+        XCTAssertGreaterThan(CommandSurfaceLayout.windowWidth(forVisibleWidth: 1200, expanded: true),
+                             CommandSurfaceLayout.windowWidth(forVisibleWidth: 1200))
+        XCTAssertLessThan(CommandSurfaceLayout.windowWidth(forVisibleWidth: 500, expanded: true), 500)
     }
 
     func testExactlyOnePrimaryCommandWindow() {

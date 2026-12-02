@@ -310,7 +310,7 @@ private struct ConversationSettingsView: View {
             }
             SettingsSection(title: "Conversation") {
                 Toggle("Remember recent context for follow-ups", isOn: $settings.conversationContextEnabled)
-                Text("Hira keeps the last few exchanges and the files you just mentioned, so “open it” or “move those” works. This stays in memory and is cleared when Hira quits.")
+                Text("Reopen the panel within five seconds to resume the chat. After that the transcript clears. When context is enabled, Hira can still use your name and recent file and app references until you quit.")
                     .font(.caption).foregroundStyle(.secondary)
                 Button("Forget Current Conversation") {
                     controller.dismissResult()
@@ -447,7 +447,7 @@ private struct AboutSettingsView: View {
         VStack(spacing: 12) {
             Image(nsImage: NSApplication.shared.applicationIconImage).resizable().frame(width: 96, height: 96)
             Text("Hira").font(.title.bold())
-            Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.6.0") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "19"))")
+            Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.6.1") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "20"))")
             Text("Local-first AI assistant for macOS.").foregroundStyle(.secondary)
             Text("On-device reasoning. Typed, policy-governed capabilities. macOS privacy protections always apply.")
                 .multilineTextAlignment(.center).font(.callout).foregroundStyle(.secondary).frame(maxWidth: 420)

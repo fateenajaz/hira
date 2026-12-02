@@ -34,6 +34,7 @@ final class ConversationSession {
     private(set) var transcript: [ConversationTurn] = []
     private(set) var memories: [String] = []
     private(set) var turns: [ConversationTurn] = []
+    private var userName: String?
     private(set) var referents = ConversationReferents()
     private(set) var storedHistory: [ConversationTurn] = []
     private let store: RuntimeStore?
@@ -70,9 +71,13 @@ final class ConversationSession {
                               scheme: .nameTypeOrLexicalClass).0 == .personalName
         }
         if let value = name(in: input, pattern: #"^my name is ([\p{L}][\p{L}' -]{0,60})$"#) {
+            if settings?.conversationContextEnabled ?? true { userName = value }
             return "Hello, " + value + "."
         }
-        if let value = name(in: input, pattern: casual), isPersonalName(value) { return "Hello, " + value + "." }
+        if let value = name(in: input, pattern: casual), isPersonalName(value) {
+            if settings?.conversationContextEnabled ?? true { userName = value }
+            return "Hello, " + value + "."
+        }
         let question = input.lowercased().filter { $0.isLetter || $0.isWhitespace }
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")
         guard ["whats my name", "what is my name", "do you remember my name", "what did i say my name was"].contains(question) else { return nil }
@@ -91,6 +96,7 @@ final class ConversationSession {
             }
             lastReply = ""
         }
+        if let userName { return "Your name is " + userName + "." }
         if let value = memories.reversed().compactMap({ name(in: $0, pattern: explicit) }).first { return "Your name is " + value + "." }
         if let possibleName { return "Did you mean that your name is " + possibleName + "?" }
         return "I don’t have your name yet. You can tell me by saying “my name is …”."
@@ -111,10 +117,16 @@ final class ConversationSession {
         referents.lastError = error.map { String($0.prefix(400)) }
     }
 
-    func reset() {
+    func reset(keepingContext: Bool = false) {
         transcript.removeAll()
         turns.removeAll()
-        referents = ConversationReferents()
+        referents.lastTask = nil
+        referents.lastResult = nil
+        referents.lastError = nil
+        if !keepingContext || settings?.conversationContextEnabled == false {
+            referents = ConversationReferents()
+            userName = nil
+        }
     }
 
     func replaceMemories(_ values: [String]) throws {
@@ -149,6 +161,7 @@ final class ConversationSession {
     func promptContext() -> String {
         guard settings?.conversationContextEnabled ?? true else { return "" }
         var lines: [String] = []
+        if let userName { lines.append("User’s name: " + userName) }
         let recent = turns.suffix(Self.promptTurns)
         if !recent.isEmpty {
             // Framed as reference material, not a transcript to continue, so the model answers the

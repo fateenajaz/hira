@@ -49,6 +49,7 @@ final class AgentController {
     private(set) var awaitingInput: PendingInput?
     /// One-shot collapse/hide transition. Tests shorten it; it never repeats.
     var completionDelay: Duration = CompletionPolicy.transitionDelay
+    private(set) var expiringChat = false
     private var interaction: Task<Void, Never>?
     private var completionTransition: Task<Void, Never>?
     private var interactionStart: ContinuousClock.Instant?
@@ -66,7 +67,8 @@ final class AgentController {
     var onOpenHistory: () -> Void = {}
     var onDismiss: () -> Void = {}
 
-    init(settings: HiraSettings = .shared, routingModel: (any RoutingModel)? = nil) {
+    init(settings: HiraSettings = .shared, routingModel: (any RoutingModel)? = nil,
+         initialRestrictedPermissions: [RuntimePermission] = []) {
         self.settings = settings
         var opened: RuntimeStore?
         do {
@@ -76,7 +78,7 @@ final class AgentController {
         }
         catch { startupError = "Could not open persistent history. Changes are disabled. \(error.localizedDescription)" }
         store = opened
-        folders = FolderAccessManager(store: opened, settings: settings)
+        folders = FolderAccessManager(store: opened, settings: settings, initialRestrictedPermissions: initialRestrictedPermissions)
         activity = ActivityLogger(store: opened)
         runtime = HiraRuntime(folders: folders, logger: activity, store: opened,
                               recoveryRetentionDays: settings.undoRecoveryRetention.rawValue)
@@ -129,7 +131,7 @@ final class AgentController {
     }
 
     var isRunning: Bool { isThinking || taskOrchestrator.isPreparing || taskOrchestrator.isActive || undoService.isUndoing }
-    var isBusy: Bool { isRunning || isUndoing || runtime.isProposing || runtime.transactions.isBusy || runtime.plans.isBusy || photos.isBusy || productivity.isBusy || productivity.pendingPlan != nil || control.pendingInspection != nil || uiAgent.isActive }
+    var isBusy: Bool { expiringChat || isRunning || isUndoing || runtime.isProposing || runtime.transactions.isBusy || runtime.plans.isBusy || photos.isBusy || productivity.isBusy || productivity.pendingPlan != nil || control.pendingInspection != nil || uiAgent.isActive }
 
     func canUndo(_ transaction: FileTransaction) -> Bool {
         persistenceIssue == nil && transaction.canUndo && !isBusy && !isChoosingFolder
@@ -217,6 +219,28 @@ final class AgentController {
         folders.revoke()
         response = ""
         errorMessage = nil
+    }
+
+    func expireChat() {
+        guard !expiringChat else { return }
+        prompt = ""
+        cancelCompletionTransition()
+        conversation.reset(keepingContext: true)
+        transcriptStart = 0
+        guard isRunning else { dismissResult(); return }
+        expiringChat = true
+        interaction?.cancel()
+        runtime.cancelPendingAction()
+        taskOrchestrator.stop()
+        let oldInteraction = interaction
+        Task { @MainActor in
+            await oldInteraction?.value
+            await taskOrchestrator.waitForCurrentTask()
+            conversation.reset(keepingContext: true)
+            isThinking = false
+            dismissResult()
+            expiringChat = false
+        }
     }
 
     func dismissResult() {
@@ -387,6 +411,7 @@ final class AgentController {
                 self.reply = partial
                 self.statusText = nil
             }
+            try Task.checkCancellation()
             try await handle(intent, input: request)
         } catch is CancellationError {
             statusText = nil
@@ -461,6 +486,7 @@ final class AgentController {
             let prepared = try await PerformanceMonitor.shared.measure(.runtime, operation: "simple action resolve") {
                 try await builder.build(action, input: input)
             }
+            try Task.checkCancellation()
             switch prepared {
             case .plan(let plan):
                 runtime.beginRequest()
@@ -492,6 +518,7 @@ final class AgentController {
                         self?.reply = partial
                     }
                 }
+                try Task.checkCancellation()
                 reply = answer
                 conversation.recordAssistant(answer)
                 if let followUp {
@@ -599,6 +626,7 @@ final class AgentController {
     /// single cancellable one-shot delay (structured concurrency, no timer), so there is no idle work.
     private func scheduleCompletion(_ outcome: CompletionOutcome, summary: String, undoID: UUID?) {
         cancelCompletionTransition()
+        guard !expiringChat else { return }
         let presentation = CompletionPolicy.presentation(for: outcome, behaviour: settings.completionBehaviour)
         guard presentation != .stayOpen else { return }
         let delay = completionDelay

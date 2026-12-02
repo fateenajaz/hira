@@ -190,8 +190,10 @@ final class TaskOrchestrator {
         continuation.resume(returning: selection)
     }
 
+    func waitForCurrentTask() async { await operation?.value }
+
     func stop(undoSafeChanges: Bool = false) {
-        guard isActive else { return }
+        guard isPreparing || isActive else { return }
 #if DEBUG
         if let taskID = rootTaskID {
             trace.append(taskID: taskID, undoSafeChanges ? "STOP REQUESTED · undo safe changes" : "STOP REQUESTED")
@@ -223,6 +225,7 @@ final class TaskOrchestrator {
 #endif
                 throw error
             }
+            try Task.checkCancellation()
             plan.id = taskID
             if case .goal = source { plan.origin = .planned }
 #if DEBUG

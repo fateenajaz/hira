@@ -87,6 +87,33 @@ private func step(_ order: Int, _ capability: AgentCapability, _ arguments: Task
 
 @MainActor
 final class HiraV13ConversationTests: XCTestCase {
+    func testHiddenPanelResumesBrieflyThenClearsOnlyChatState() async throws {
+        let controller = AgentController(settings: isolatedSettings(), routingModel: ScriptedRoutingModel())
+        let window = CommandWindowController(controller: controller, settings: controller.settings)
+        window.resetDelay = .milliseconds(180)
+        window.show()
+        controller.prompt = "my name is Alex"
+        await controller.run()
+        await waitUntil { !controller.isRunning }
+        controller.conversation.noteFiles(["Receipts/Train-ticket.pdf"])
+        controller.prompt = "unfinished draft"
+        window.hide()
+        window.show()
+        try await Task.sleep(for: .milliseconds(240))
+        XCTAssertEqual(controller.prompt, "unfinished draft")
+        XCTAssertEqual(controller.reply, "Hello, Alex.")
+        window.hide()
+        try await Task.sleep(for: .milliseconds(240))
+        window.show()
+        XCTAssertTrue(controller.prompt.isEmpty)
+        XCTAssertTrue(controller.reply.isEmpty)
+        XCTAssertTrue(controller.conversation.transcript.isEmpty)
+        XCTAssertTrue(controller.conversation.turns.isEmpty)
+        XCTAssertEqual(controller.conversation.referents.lastFiles, ["Receipts/Train-ticket.pdf"])
+        XCTAssertEqual(controller.conversation.nameAnswer(to: "what is my name"), "Your name is Alex.")
+        window.hide()
+    }
+
     func testNameRecallUsesUserIntroductionAndHonorsReset() {
         let session = ConversationSession(settings: isolatedSettings())
         session.recordUser("im fateen")

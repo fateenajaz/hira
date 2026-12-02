@@ -88,6 +88,9 @@ final class CommandWindowController {
     private var lastScreenFrame: CGRect?
     private var contentSize = CGSize(width: CommandSurfaceLayout.windowWidth(forVisibleWidth: 1440),
                                      height: CommandSurfaceLayout.idleWindowHeight)
+    var resetDelay: Duration = .seconds(5)
+    private var resetDeadline: ContinuousClock.Instant?
+    private var resetTimer: Task<Void, Never>?
     private var clickMonitors: [Any] = []
     private let statusButton: () -> NSStatusBarButton?
     private let visibilityChanged: (Bool) -> Void
@@ -140,6 +143,9 @@ final class CommandWindowController {
     }
 
     func show() {
+        resetTimer?.cancel()
+        if let resetDeadline, ContinuousClock.now >= resetDeadline { expireChat() }
+        resetDeadline = nil
         let screen = targetScreen()
         let visible = screen?.visibleFrame ?? panel.screen?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
         lastScreenFrame = screen?.frame
@@ -158,7 +164,22 @@ final class CommandWindowController {
         focus.request()
     }
 
+    private func expireChat() {
+        resetDeadline = nil
+        focus.expanded = false
+        focus.clearTextUndo()
+        controller.expireChat()
+    }
+
     func hide() {
+        guard panel.isVisible else { return }
+        let deadline = ContinuousClock.now + resetDelay
+        resetDeadline = deadline
+        resetTimer = Task { [weak self] in
+            do { try await Task.sleep(until: deadline, clock: .continuous) } catch { return }
+            guard let self, !panel.isVisible, resetDeadline == deadline else { return }
+            expireChat()
+        }
         clickMonitors.forEach(NSEvent.removeMonitor)
         clickMonitors.removeAll()
         panel.orderOut(nil)
@@ -193,6 +214,7 @@ final class CommandWindowController {
     }
 
     isolated deinit {
+        resetTimer?.cancel()
         clickMonitors.forEach(NSEvent.removeMonitor)
         caretObservers.forEach(NotificationCenter.default.removeObserver)
     }

@@ -60,7 +60,7 @@ struct CommandSurfaceView: View {
     }
 
     private var showsResultSurface: Bool {
-        CommandSurfaceLayout.showsResultSurface(state: windowState,
+        !controller.expiringChat && CommandSurfaceLayout.showsResultSurface(state: windowState,
                                                 hasInlineRequest: Self.hasInlineRequest(controller))
     }
 
@@ -115,7 +115,7 @@ struct CommandSurfaceView: View {
                            onSubmit: submit) {
             // The header spinner marks a streaming answer; while thinking, the thinking row has its own.
             SiriCardHeader(query: "", isWorking: isWorking && !controller.reply.isEmpty, expanded: expanded,
-                           onClose: close, onToggleExpand: { focus.expanded.toggle() })
+                           onClose: onDismiss, onToggleExpand: { focus.expanded.toggle() })
         } content: {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
@@ -151,15 +151,6 @@ struct CommandSurfaceView: View {
             .padding(.horizontal, 12).padding(.vertical, 6)
             .background(.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
             .frame(maxWidth: .infinity, alignment: .trailing)
-    }
-
-    /// Close: stop work in progress, otherwise put the answer away (it stays in History).
-    private func close() {
-        if controller.taskOrchestrator.isActive || controller.taskOrchestrator.isPreparing {
-            controller.taskOrchestrator.stop()
-        } else {
-            dismissResult()
-        }
     }
 
     @ViewBuilder private var cardContent: some View {

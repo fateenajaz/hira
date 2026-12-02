@@ -21,7 +21,18 @@ final class DocumentationCaptureTests: XCTestCase {
         let settings = HiraSettings(defaults: defaults)
         settings.appearance = .dark
         settings.completionBehaviour = .stayOpen
-        let controller = AgentController(settings: settings)
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("HiraDocumentation-" + UUID().uuidString)
+        let downloads = root.appendingPathComponent("Downloads")
+        let receipts = root.appendingPathComponent("Receipts")
+        let names = ["Train-ticket.pdf", "Hotel-invoice.pdf", "Lunch-receipt.pdf"]
+        let files = FileManager.default
+        try files.createDirectory(at: downloads, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: root) }
+        try files.createDirectory(at: receipts, withIntermediateDirectories: true)
+        for name in names { try Data(name.utf8).write(to: downloads.appendingPathComponent(name)) }
+        try Data("Trip".utf8).write(to: downloads.appendingPathComponent("Trip-notes.txt"))
+        settings.filesystemAccessMode = .restricted
+        let controller = AgentController(settings: settings, initialRestrictedPermissions: [RuntimePermission(root: root, mode: .restricted)])
         let command = CommandWindowController(controller: controller, settings: settings)
         defer { command.hide(); controller.dismissResult() }
         command.show()
@@ -33,19 +44,23 @@ final class DocumentationCaptureTests: XCTestCase {
             let deadline = Date().addingTimeInterval(60)
             while controller.isBusy && Date() < deadline { try await Task.sleep(for: .milliseconds(100)) }
             XCTAssertFalse(controller.isBusy)
-            XCTAssertFalse(controller.reply.isEmpty)
+            XCTAssertNil(controller.errorMessage)
         }
-        try await submit("im alex")
-        try await Task.sleep(for: .milliseconds(400))
-        let firstReplyHeight = command.panel.frame.height
-        try await submit("whats my name")
-        XCTAssertEqual(controller.reply, "Your name is Alex.")
+        try await submit("Move all PDFs from Downloads into Receipts")
+        for name in names {
+            XCTAssertEqual(try Data(contentsOf: receipts.appendingPathComponent(name)), Data(name.utf8))
+            XCTAssertFalse(files.fileExists(atPath: downloads.appendingPathComponent(name).path))
+        }
+        XCTAssertTrue(files.fileExists(atPath: downloads.appendingPathComponent("Trip-notes.txt").path))
         try await capture(command.panel, name: "hira-response", output: output)
-        XCTAssertEqual(command.panel.frame.height, firstReplyHeight, accuracy: 1)
+        let compactHeight = command.panel.frame.height
+        try await submit("Undo that")
+        for name in names {
+            XCTAssertEqual(try Data(contentsOf: downloads.appendingPathComponent(name)), Data(name.utf8))
+            XCTAssertFalse(files.fileExists(atPath: receipts.appendingPathComponent(name).path))
+        }
+        XCTAssertEqual(command.panel.frame.height, compactHeight, accuracy: 1)
         command.focus.expanded = true
-        try await submit("Remember that my demo project is called Cedar.")
-        try await submit("What is my demo project called?")
-        XCTAssertTrue(controller.reply.localizedCaseInsensitiveContains("Cedar"), controller.reply)
         try await capture(command.panel, name: "hira-conversation", output: output)
         if let path = ProcessInfo.processInfo.environment["HIRA_DOCUMENTATION_FIXTURE"] {
             let url = URL(fileURLWithPath: path)
@@ -86,14 +101,6 @@ final class DocumentationCaptureTests: XCTestCase {
         try await capture(providerWindow, name: "hira-providers", output: output)
         providerWindow.close()
 
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("HiraDocumentation-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-        let permission = RuntimePermission.universal(home: root, recoveryRoot: root.appendingPathComponent(".hira-recovery"))
-        try Data("Synthetic demonstration notes.\n".utf8).write(to: root.appendingPathComponent("notes.txt"))
-        let prepared = try await controller.runtime.transactions.prepare(
-            .move(source: "notes.txt", destination: "archived-notes.txt"), permission: permission)
-        _ = try await controller.runtime.transactions.execute(prepared)
         let history = AuxiliaryWindowController(title: "Hira History", size: NSSize(width: 720, height: 520),
             visibilityChanged: { presentation.historyVisibilityChanged($0) }) {
             AnyView(HistoryView(controller: controller))

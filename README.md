@@ -1,6 +1,6 @@
 # Hira
 
-[![Install DMG](https://img.shields.io/badge/Install_DMG-24292f?style=for-the-badge&logo=apple)](https://github.com/fateenajaz/hira/releases/download/v1.6.0/Hira-1.6.0-arm64.dmg)
+[![Install DMG](https://img.shields.io/badge/Install_DMG-24292f?style=for-the-badge&logo=apple)](https://github.com/fateenajaz/hira/releases/download/v1.6.1/Hira-1.6.1-arm64.dmg)
 
 Apple silicon · macOS 27 or later
 
@@ -13,22 +13,22 @@ Press **Option-Space** (configurable), enter a request, and press Return.
 
 ## Screenshots
 
-Genuine Hira windows with synthetic demonstration content:
+Say **“Move all PDFs from Downloads into Receipts.”** Hira moves the three matching files and leaves the trip notes in Downloads. Say **“Undo that”** to put the receipts back. These screenshots show the operation running on disposable files.
 
-![Ask Hira panel](Docs/Images/hira-search.png)
-
-![Hira recalling a name in the compact chat](Docs/Images/hira-response.png)
+![Hira moving three PDFs into Receipts](Docs/Images/hira-response.png)
 
 <details>
 <summary>Expanded conversation, Settings and reversible file History</summary>
 
-![An expanded Hira chat using a saved fact](Docs/Images/hira-conversation.png)
+![Hira restoring the three PDFs with Undo](Docs/Images/hira-conversation.png)
+
+![Ask Hira panel](Docs/Images/hira-search.png)
 
 ![Local model selection and recommended download](Docs/Images/hira-providers.png)
 
 ![Hira Settings](Docs/Images/hira-settings.png)
 
-![A synthetic file move with Undo in History](Docs/Images/hira-history.png)
+![History showing that the three-file move was undone](Docs/Images/hira-history.png)
 
 </details>
 
@@ -36,7 +36,7 @@ Genuine Hira windows with synthetic demonstration content:
 
 ## Features
 
-- Scroll through the conversation in either panel size. The chat stays the same height as messages arrive. Click outside to hide it, reopen it to resume, or type **“new chat”** to start fresh.
+- Scroll through the conversation in either panel size. The chat stays the same height as messages arrive. Close the panel and reopen within five seconds to resume. After five seconds, the next chat starts empty. Recent file and app references and a recognized name stay in memory while Hira runs when conversation context is enabled.
 - Ask follow-up questions using the on-device model. Say **“remember that my project is called Cedar”** to save a fact on this Mac across chats. Review or remove saved facts under **Settings → Conversation**.
 - Expand the panel for longer replies. Adjust Liquid Glass transparency in **Settings → Appearance**.
 - Deterministic routes for common commands, with typed planning for multi-step tasks.
@@ -70,9 +70,9 @@ Deterministic commands do not require a model inference round trip.
 
 ## Installation
 
-Download the [Hira disk image](https://github.com/fateenajaz/hira/releases/download/v1.6.0/Hira-1.6.0-arm64.dmg),
+Download the [Hira disk image](https://github.com/fateenajaz/hira/releases/download/v1.6.1/Hira-1.6.1-arm64.dmg),
 open it, and drag Hira into Applications. You can also download the
-[ready-to-run app as a ZIP](https://github.com/fateenajaz/hira/releases/download/v1.6.0/Hira-1.6.0-arm64.zip)
+[ready-to-run app as a ZIP](https://github.com/fateenajaz/hira/releases/download/v1.6.1/Hira-1.6.1-arm64.zip)
 and extract it into Applications. Both downloads require Apple silicon and macOS 27 or later.
 The app is ad-hoc signed and unnotarized. macOS may require approval in
 System Settings → Privacy & Security on first launch.

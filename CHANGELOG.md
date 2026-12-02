@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.1 — 2026-12-02
+
+- Resume a dismissed chat within five seconds. After that, the draft and transcript clear. Basic context and saved memories remain available.
+- The README demonstrates moving receipt files and undoing the operation through the command panel.
+
 ## 1.6.0 — 2026-12-01
 
 - Compact chat keeps a fixed height and scrolls as messages arrive.

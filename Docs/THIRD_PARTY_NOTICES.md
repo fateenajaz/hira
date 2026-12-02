@@ -62,3 +62,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## llama.cpp
+
+Hira embeds the official llama.cpp Apple framework from build b12927. The MIT license is included in the app bundle as `llama.cpp-LICENSE.txt`. [Upstream release](https://github.com/ggml-org/llama.cpp/releases/tag/b12927).

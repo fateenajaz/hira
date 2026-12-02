@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.0 — 2026-12-03
+
+- Local Qwen models now run directly in Hira through the bundled llama.cpp runtime.
+- Download, cancel, or delete models in Conversation settings. Downloads are verified before use.
+
 ## 1.7.0 — 2026-12-02
 
 - Added on-device dictation with an audio-reactive voice beam in the command field.

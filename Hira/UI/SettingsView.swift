@@ -291,9 +291,9 @@ private struct ControlSettingsView: View {
 }
 
 private struct ConversationSettingsView: View {
-    @State private var download: Task<Void, Never>?
-    @State private var downloadStatus = ""
-    @State private var installed = false
+    private let library = LocalModelLibrary.shared
+    @State private var downloadError: String?
+    @State private var confirmDelete = false
     @State private var memoryError: String?
     @Bindable var settings: HiraSettings
     let controller: AgentController
@@ -302,50 +302,52 @@ private struct ConversationSettingsView: View {
             SettingsSection(title: "Chat model") {
                 Picker("Provider", selection: $settings.chatProvider) {
                     ForEach(ChatProvider.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                }.disabled(download != nil)
+                }.disabled(library.downloading != nil)
                 .onChange(of: settings.chatProvider) { controller.refreshAvailability() }
+                .onChange(of: settings.localModel) { controller.refreshAvailability() }
+                .onChange(of: library.installed) { controller.refreshAvailability() }
                 if settings.chatProvider == .local {
                     Picker("Model", selection: $settings.localModel) {
-                        ForEach(LocalChatModel.choices(), id: \.self) { model in
-                            Text(model.rawValue + " · " + model.downloadSize + (model == .recommended ? " · Recommended" : "")).tag(model)
+                        ForEach(LocalChatModel.allCases.filter { LocalChatModel.choices().contains($0) || library.installed.contains($0) }, id: \.self) { model in
+                            Text(model.displayName + " · " + model.downloadSize + (model == .recommended ? " · Recommended" : "")).tag(model)
                         }
-                    }.disabled(download != nil)
-                    .task(id: settings.localModel) {
-                        installed = false
-                        downloadStatus = ""
-                        let model = settings.localModel
-                        do {
-                            let available = try await OllamaClient.isInstalled(model)
-                            guard !Task.isCancelled, download == nil else { return }
-                            installed = available
-                            if available { downloadStatus = "Ready · " + model.rawValue }
-                        } catch {
-                            if !Task.isCancelled, download == nil { downloadStatus = "Start Ollama to use local models." }
+                    }.disabled(library.downloading != nil)
+                    .onChange(of: settings.localModel) { downloadError = nil }
+                    if let current = library.downloading {
+                        ProgressView(value: library.fraction)
+                        HStack {
+                            Text(library.status).font(.caption)
+                            Spacer()
+                            Button("Cancel") { library.cancel() }
+                                .accessibilityLabel("Cancel download of " + current.displayName)
                         }
+                    } else if library.installed.contains(settings.localModel) {
+                        HStack {
+                            Label("Ready for offline chat", systemImage: "checkmark.circle")
+                            Spacer()
+                            Button("Delete…", role: .destructive) { confirmDelete = true }
+                                .disabled(library.generating == settings.localModel)
+                        }
+                        .confirmationDialog("Delete " + settings.localModel.displayName + " from this Mac?", isPresented: $confirmDelete) {
+                            Button("Delete model", role: .destructive) {
+                                do { try library.delete(settings.localModel); downloadError = nil }
+                                catch { downloadError = error.localizedDescription }
+                            }
+                        }
+                    } else {
+                        Button("Download") {
+                            let model = settings.localModel
+                            downloadError = nil
+                            Task {
+                                do { try await library.install(model) }
+                                catch is CancellationError {}
+                                catch let error as URLError where error.code == .cancelled {}
+                                catch { downloadError = error.localizedDescription }
+                            }
+                        }
+                        Text("Once downloaded, this model runs directly in Hira on your Mac.").font(.caption)
                     }
-                    Text("The recommendation uses this Mac’s unified memory. Install and start Ollama, then download a model. Chats run locally.")
-                    HStack {
-                        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.electron.ollama") {
-                            Button("Open Ollama") { NSWorkspace.shared.open(url) }
-                        } else {
-                            Link("Get Ollama", destination: URL(string: "https://ollama.com/download/mac")!)
-                        }
-                        if download == nil {
-                            Button("Download model") {
-                                let model = settings.localModel
-                                downloadStatus = "Connecting to Ollama…"
-                                download = Task {
-                                    defer { download = nil }
-                                    do {
-                                        try await OllamaClient.download(model) { downloadStatus = $0 }
-                                        installed = true
-                                    }
-                                    catch { downloadStatus = Task.isCancelled ? "Download cancelled." : "Start Ollama and retry. " + error.localizedDescription }
-                                }
-                            }.disabled(installed)
-                        } else { Button("Cancel download") { download?.cancel() } }
-                    }
-                    if !downloadStatus.isEmpty { Text(downloadStatus).font(.caption) }
+                    if let downloadError { Text(downloadError).font(.caption) }
                 } else if settings.chatProvider != .apple {
                     Text("Chat requests, relevant history, saved facts and requested document text go to the selected CLI using its existing sign-in.")
                     Text(settings.chatProvider.executable?.path ?? "Install and sign in to the CLI first.").font(.caption)
@@ -491,7 +493,7 @@ private struct AboutSettingsView: View {
         VStack(spacing: 12) {
             Image(nsImage: NSApplication.shared.applicationIconImage).resizable().frame(width: 96, height: 96)
             Text("Hira").font(.title.bold())
-            Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.7.0") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "21"))")
+            Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.8.0") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "22"))")
             Text("Local-first AI assistant for macOS.").foregroundStyle(.secondary)
             Text("On-device reasoning. Typed, policy-governed capabilities. macOS privacy protections always apply.")
                 .multilineTextAlignment(.center).font(.callout).foregroundStyle(.secondary).frame(maxWidth: 420)

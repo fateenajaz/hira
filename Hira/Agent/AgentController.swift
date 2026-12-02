@@ -196,8 +196,13 @@ final class AgentController {
 
     func refreshAvailability() {
         let provider = settings.chatProvider
+        if provider == .local {
+            modelAvailable = LocalModelLibrary.shared.installed.contains(settings.localModel)
+            modelStatus = modelAvailable ? settings.localModel.displayName : "Download a model in Conversation settings"
+            return
+        }
         if provider != .apple {
-            modelAvailable = provider == .local || provider.executable != nil
+            modelAvailable = provider.executable != nil
             modelStatus = modelAvailable ? provider.rawValue : "Install and sign in to " + provider.rawValue
             return
         }

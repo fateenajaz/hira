@@ -144,15 +144,25 @@ final class HiraV13ConversationTests: XCTestCase {
               let provider = ChatProvider(rawValue: raw) else { throw XCTSkip("Select a live chat provider to test.") }
         let settings = isolatedSettings()
         settings.chatProvider = provider
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = LocalModelLibrary(root: root)
         if provider == .local {
-            try await OllamaClient.download(settings.localModel) { _ in }
+            settings.localModel = .small
+            try await library.install(.small)
+            XCTAssertTrue(LocalModelLibrary(root: root).installed.contains(.small))
         }
-        let model = AlternativeModel(settings: settings)
+        let model = AlternativeModel(settings: settings, library: library)
         let result = try await model.converse(input: "What is the project called? Reply with its name.", context: "The user named the project Cedar.") { _ in }
         XCTAssertTrue(result.lowercased().contains("cedar"), result)
         let route = try await model.route(input: "What is the project called?", context: "The user named the project Cedar.") { _ in }
         XCTAssertEqual(route.kind, .conversation)
         XCTAssertTrue(route.reply.lowercased().contains("cedar"), route.reply)
+        if provider == .local {
+            try library.delete(.small)
+            XCTAssertTrue(LocalModelLibrary(root: root).installed.isEmpty)
+            XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: root.path).isEmpty)
+        }
     }
 
     func testTranscriptAndSavedFactsHaveSeparateLifetimes() throws {

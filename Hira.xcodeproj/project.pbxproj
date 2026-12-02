@@ -12,6 +12,10 @@
 		B20000000000000000000002 = {isa = XCSwiftPackageProductDependency; package = B30000000000000000000001; productName = VoiceGlowKit; };
 		B30000000000000000000001 = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/Jakubantalik/Libraries.dev"; requirement = { kind = revision; revision = 7739409e20f51764041b39c95e1f1abef6610b29; }; };
 
+        B10000000000000000000003 = {isa = PBXBuildFile; productRef = B20000000000000000000003; };
+        B20000000000000000000003 = {isa = XCSwiftPackageProductDependency; productName = HiraInference; };
+        B30000000000000000000002 = {isa = XCLocalSwiftPackageReference; relativePath = Packages/HiraInference; };
+
 /* Begin PBXContainerItemProxy section */
 		AA0000000000000000000008 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -50,7 +54,7 @@
 		11E6481A305B4EE70020A512 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			files = (
-				B10000000000000000000001, B10000000000000000000002,
+				B10000000000000000000001, B10000000000000000000002, B10000000000000000000003,
 			);
 		};
 		AA0000000000000000000006 /* Frameworks */ = {
@@ -103,7 +107,7 @@
 				11E6481F305B4EE70020A512 /* Hira */,
 			);
 			name = Hira;
-			packageProductDependencies = (B20000000000000000000001, B20000000000000000000002);
+			packageProductDependencies = (B20000000000000000000001, B20000000000000000000002, B20000000000000000000003);
 			productName = Hira;
 			productReference = 11E6481D305B4EE70020A512 /* Hira.app */;
 			productType = "com.apple.product-type.application";
@@ -151,7 +155,7 @@
 /* Begin PBXProject section */
 		11E64815305B4EE70020A512 /* Project object */ = {
 			isa = PBXProject;
-			packageReferences = (B30000000000000000000001);
+			packageReferences = (B30000000000000000000001, B30000000000000000000002);
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
 				LastSwiftUpdateCheck = 2700;
@@ -355,7 +359,7 @@
 				CODE_SIGN_ENTITLEMENTS = Hira/Hira.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 21;
+				CURRENT_PROJECT_VERSION = 22;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -373,7 +377,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.7.0;
+				MARKETING_VERSION = 1.8.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.fateen.Hira;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = NO;
@@ -396,7 +400,7 @@
 				CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 21;
+				CURRENT_PROJECT_VERSION = 22;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -414,7 +418,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.7.0;
+				MARKETING_VERSION = 1.8.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.fateen.Hira;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = NO;

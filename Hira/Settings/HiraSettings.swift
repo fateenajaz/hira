@@ -169,7 +169,8 @@ final class HiraSettings {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        chatProvider = defaults.string(forKey: "settings.chatProvider").flatMap(ChatProvider.init(rawValue:)) ?? .apple
+        let provider = defaults.string(forKey: "settings.chatProvider")
+        chatProvider = provider == "Local model (Ollama)" ? .local : provider.flatMap(ChatProvider.init(rawValue:)) ?? .apple
         localModel = defaults.string(forKey: "settings.localModel").flatMap(LocalChatModel.init(rawValue:))
             .flatMap { LocalChatModel.choices().contains($0) ? $0 : nil } ?? .recommended
         filesystemAccessMode = defaults.string(forKey: Key.filesystemAccessMode).flatMap(FilesystemAccessMode.init) ?? .universal

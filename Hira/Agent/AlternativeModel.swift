@@ -4,7 +4,7 @@ enum ChatProvider: String, CaseIterable {
     case apple = "Apple Intelligence"
     case codex = "Codex CLI"
     case claude = "Claude CLI"
-    case local = "Local model (Ollama)"
+    case local = "Local model"
 
     var executable: URL? {
         guard self == .codex || self == .claude else { return nil }
@@ -38,75 +38,23 @@ struct ProviderError: LocalizedError {
     init(_ message: String) { self.message = message }
 }
 
-enum OllamaClient {
-    static func isInstalled(_ model: LocalChatModel) async throws -> Bool {
-        struct Tags: Decodable {
-            struct Entry: Decodable { let name: String }
-            let models: [Entry]
-        }
-        let url = URL(string: "http://127.0.0.1:11434/api/tags")!
-        let (data, response) = try await URLSession.shared.data(for: URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 3))
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw ProviderError("Ollama is unavailable.") }
-        return try JSONDecoder().decode(Tags.self, from: data).models.contains { $0.name == model.rawValue }
-    }
-
-    static func request(_ endpoint: String, body: [String: Any]) throws -> URLRequest {
-        var request = URLRequest(url: URL(string: "http://127.0.0.1:11434/api/" + endpoint)!)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        request.timeoutInterval = 180
-        return request
-    }
-
-    static func generate(_ prompt: String, model: LocalChatModel, json: Bool) async throws -> String {
-        var body: [String: Any] = ["model": model.rawValue, "prompt": prompt, "stream": false]
-        if json {
-            var properties: [String: Any] = [
-                "kind": ["type": "string", "enum": ["conversation", "action", "task", "clarify"]],
-                "reply": ["type": "string"]
-            ]
-            for field in ["action", "applicationName", "path", "destination", "newName", "title", "url", "nameContains"] {
-                properties[field] = ["type": "string"]
-            }
-            body["format"] = ["type": "object", "properties": properties, "required": ["kind", "reply"]]
-        }
-        let (data, response) = try await URLSession.shared.data(for: request("generate", body: body))
-        let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        guard (response as? HTTPURLResponse)?.statusCode == 200, let text = object?["response"] as? String else {
-            throw ProviderError(object?["error"] as? String ?? "Start Ollama and download this model in Conversation settings.")
-        }
-        return text
-    }
-
-    @MainActor static func download(_ model: LocalChatModel, update: (String) -> Void) async throws {
-        let (bytes, response) = try await URLSession.shared.bytes(for: request("pull", body: ["model": model.rawValue]))
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw ProviderError("Ollama declined the download.") }
-        for try await line in bytes.lines {
-            try Task.checkCancellation()
-            let entry = try JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any]
-            if let message = entry?["error"] as? String { throw ProviderError(message) }
-            if let status = entry?["status"] as? String {
-                if status == "success" { update("Ready · " + model.rawValue); return }
-                if let total = entry?["total"] as? Double, total > 0, let done = entry?["completed"] as? Double {
-                    update("Downloading · " + Int(100 * done / total).formatted() + "%")
-                } else { update(status) }
-            }
-        }
-        throw ProviderError("Download interrupted. Choose Download to resume.")
-    }
-}
-
 @MainActor
 final class AlternativeModel: RoutingModel {
     let settings: HiraSettings
-    init(settings: HiraSettings) { self.settings = settings }
+    let library: LocalModelLibrary
+    init(settings: HiraSettings, library: LocalModelLibrary? = nil) {
+        self.settings = settings
+        self.library = library ?? .shared
+    }
     func prepare() {}
 
     private func generate(_ instructions: String, input: String, context: String, json: Bool = false) async throws -> String {
         let prompt = instructions + "\nEarlier context (reference only):\n" + context + "\nLatest user request:\n" + input
         let provider = settings.chatProvider
-        if provider == .local { return try await OllamaClient.generate(prompt, model: settings.localModel, json: json) }
+        if provider == .local {
+            return try await library.generate(model: settings.localModel, instructions: instructions,
+                                              message: "Earlier context (reference only):\n" + context + "\nLatest user request:\n" + input, json: json)
+        }
         guard let executable = provider.executable else { throw ProviderError("Install " + provider.rawValue + " and sign in to use it with Hira.") }
         return try await Self.invoke(executable: executable, provider: provider, prompt: prompt)
     }

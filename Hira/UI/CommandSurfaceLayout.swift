@@ -15,9 +15,6 @@ enum CommandSurfaceLayout {
     static let capsuleLeadingPadding: CGFloat = 40
     static let capsuleTrailingPadding: CGFloat = 36
     static let microphoneSize: CGFloat = 21
-    /// Decorative Siri-style trailing glyph. Hira has no voice input, so it is never interactive.
-    static let showsTrailingMicrophone = false
-    static let microphoneIsInteractive = false
     /// Static native glass. Interactive glass animated continuously while the pointer rested on it.
     static let glassIsInteractive = false
     /// Monochrome border glow intensity while the bar is active.

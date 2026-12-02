@@ -172,6 +172,7 @@ final class CommandWindowController {
     }
 
     func hide() {
+        controller.voice.cancel()
         guard panel.isVisible else { return }
         let deadline = ContinuousClock.now + resetDelay
         resetDeadline = deadline

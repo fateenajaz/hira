@@ -1,4 +1,6 @@
 import SwiftUI
+import ThinkingOrbsKit
+import VoiceGlowKit
 
 struct SiriSurfaceStyle {
     let colorScheme: ColorScheme
@@ -51,6 +53,7 @@ struct SiriSurface<Header: View, Content: View, Accessory: View>: View {
     @Binding var text: String
     var focus: FocusState<Bool>.Binding
     var isCard: Bool
+    var voice: VoiceInput?
     var transparency = 0.45
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     var isDisabled = false
@@ -75,6 +78,14 @@ struct SiriSurface<Header: View, Content: View, Accessory: View>: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             fieldRow(style)
+                .overlay {
+                    if let voice, voice.phase == .listening {
+                        VoiceGlow(type: .pill, levelProvider: { voice.level }, colorVariant: .mono,
+                                  cornerRadius: isCard ? CommandSurfaceLayout.cardFieldHeight / 2 : cornerRadius) {
+                            Color.clear
+                        }.allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                }
         }
         .padding(isCard ? CommandSurfaceLayout.cardPadding : 0)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -89,8 +100,14 @@ struct SiriSurface<Header: View, Content: View, Accessory: View>: View {
     }
 
     private func fieldRow(_ style: SiriSurfaceStyle) -> some View {
-        HStack(spacing: 16) {
-            TextField(text: $text, prompt: Text(isCard ? CommandSurfaceLayout.inlineHint : CommandSurfaceLayout.placeholder)
+        let hint: String = switch voice?.phase {
+        case .preparing: "Preparing microphone…"
+        case .listening: "Listening…"
+        case .finishing: "Finishing dictation…"
+        default: isCard ? CommandSurfaceLayout.inlineHint : CommandSurfaceLayout.placeholder
+        }
+        return HStack(spacing: 16) {
+            TextField(text: $text, prompt: Text(hint)
                         .foregroundStyle(style.placeholderColor)) {
                 Text(CommandSurfaceLayout.accessibilityLabel)
             }
@@ -99,7 +116,7 @@ struct SiriSurface<Header: View, Content: View, Accessory: View>: View {
             .foregroundStyle(style.isDark ? Color.white : Color.primary)
             .tint(style.caretColor)
             .focused(focus)
-            .disabled(isDisabled)
+            .disabled(isDisabled || (voice != nil && voice?.phase != .idle))
             .onSubmit(onSubmit)
             .accessibilityLabel(CommandSurfaceLayout.accessibilityLabel)
             accessory()
@@ -127,7 +144,7 @@ struct SiriCardHeader: View {
         HStack(spacing: 10) {
             SiriCardButton(systemImage: "xmark", label: "Close", action: onClose)
             Spacer(minLength: 8)
-            if isWorking { GlowSpinner(size: 14) }
+            if isWorking { ThinkingOrb(state: .composing, size: .px20).accessibilityLabel("Composing") }
             if !query.isEmpty {
                 Text(query)
                     .font(.system(size: 14))
@@ -196,7 +213,7 @@ struct SiriStepRow: View {
     var body: some View {
         HStack(alignment: mark == .active ? .center : .firstTextBaseline, spacing: 10) {
             if mark == .active {
-                GlowSpinner(size: 18)
+                ThinkingOrb(state: .working, size: .px20).accessibilityHidden(true)
                 Text(text)
                     .font(.system(size: CommandSurfaceLayout.cardFontSize, weight: .medium))
                     .foregroundStyle(.secondary)

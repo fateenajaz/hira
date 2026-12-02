@@ -793,9 +793,7 @@ final class HiraV131VerifierCleanupTests: XCTestCase {
 
 @MainActor
 final class HiraV131EffectsTests: XCTestCase {
-    func testSiriGlowEffectsAreStaticOrRenderServerDriven() {
-        XCTAssertEqual(GlowSpinnerNSView.dotCount, 8)
-        XCTAssertFalse(CommandSurfaceLayout.showsTrailingMicrophone, "No voice icon for now")
+    func testCompactInputHint() {
         XCTAssertEqual(CommandSurfaceLayout.inlineHint, "Ask Hira")
     }
 

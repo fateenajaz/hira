@@ -7,38 +7,82 @@ struct HiraSettingsView: View {
     let controller: AgentController
     @State var selectedTab = 0
 
+    @Namespace private var selection
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let sections = [
+        ("Preferences", [0, 6, 4]),
+        ("Capabilities", [1, 2, 3]),
+        ("Application", [5, 7, 8])
+    ]
+    private let pages = [
+        ("General", "switch.2"), ("Actions", "checkmark.shield"), ("Files", "folder"),
+        ("Control", "cursorarrow.motionlines"), ("Conversation", "bubble.left.and.text.bubble.right"),
+        ("Privacy", "hand.raised"), ("Appearance", "circle.lefthalf.filled"),
+        ("Advanced", "slider.horizontal.3"), ("About", "info.circle")
+    ]
+
     var body: some View {
-        TabView(selection: $selectedTab) {
-            GeneralSettingsView(settings: settings)
-                .tabItem { Label("General", systemImage: "gear") }
-                .tag(0)
-            ActionsSettingsView(settings: settings)
-                .tabItem { Label("Actions", systemImage: "checkmark.shield") }
-                .tag(1)
-            FilesSettingsView(settings: settings, controller: controller)
-                .tabItem { Label("Files", systemImage: "folder") }
-                .tag(2)
-            ControlSettingsView(settings: settings, controller: controller)
-                .tabItem { Label("Control", systemImage: "cursorarrow.motionlines") }
-                .tag(3)
-            ConversationSettingsView(settings: settings, controller: controller)
-                .tabItem { Label("Conversation", systemImage: "bubble.left.and.text.bubble.right") }
-                .tag(4)
-            PrivacySettingsView(settings: settings, controller: controller)
-                .tabItem { Label("Privacy", systemImage: "hand.raised") }
-                .tag(5)
-            AppearanceSettingsView(settings: settings)
-                .tabItem { Label("Appearance", systemImage: "paintbrush") }
-                .tag(6)
-            AdvancedSettingsView(settings: settings, controller: controller)
-                .tabItem { Label("Advanced", systemImage: "wrench.and.screwdriver") }
-                .tag(7)
-            AboutSettingsView()
-                .tabItem { Label("About", systemImage: "info.circle") }
-                .tag(8)
+        HStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    ForEach(sections, id: \.0) { section in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(section.0).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                                .padding(.horizontal, 10).padding(.bottom, 3)
+                            ForEach(section.1, id: \.self) { index in
+                                Button {
+                                    withAnimation(reduceMotion ? nil : .snappy(duration: 0.22)) { selectedTab = index }
+                                } label: {
+                                    HStack(spacing: 9) {
+                                        Image(systemName: pages[index].1)
+                                            .frame(width: 18)
+                                            .foregroundStyle(selectedTab == index ? Color.hiraAccent : .secondary)
+                                        Text(pages[index].0).fontWeight(selectedTab == index ? .semibold : .regular)
+                                        Spacer()
+                                    }
+                                    .padding(.horizontal, 10).frame(height: 31)
+                                    .background {
+                                        if selectedTab == index {
+                                            RoundedRectangle(cornerRadius: 9).fill(Color.hiraAccent.opacity(0.16))
+                                                .matchedGeometryEffect(id: "selection", in: selection)
+                                        }
+                                    }.contentShape(Rectangle())
+                                }.buttonStyle(.plain)
+                                .accessibilityAddTraits(selectedTab == index ? .isSelected : [])
+                            }
+                        }
+                    }
+                }.padding(12)
+            }
+            .frame(width: 173)
+            .background(.bar)
+            Divider()
+            VStack(alignment: .leading, spacing: 0) {
+                Text(pages[selectedTab].0).font(.title2.weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.leading, 22).padding(.vertical, 15)
+                Divider()
+                detail
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
         }
-        .frame(width: 740, height: 500)
-        .padding(16)
+        .toggleStyle(GooeySwitchStyle())
+        .tint(.hiraAccent)
+        .frame(minWidth: 700, idealWidth: 780, minHeight: 490, idealHeight: 530)
+    }
+
+    @ViewBuilder private var detail: some View {
+        switch selectedTab {
+        case 0: GeneralSettingsView(settings: settings)
+        case 1: ActionsSettingsView(settings: settings)
+        case 2: FilesSettingsView(settings: settings, controller: controller)
+        case 3: ControlSettingsView(settings: settings, controller: controller)
+        case 4: ConversationSettingsView(settings: settings, controller: controller)
+        case 5: PrivacySettingsView(settings: settings, controller: controller)
+        case 6: AppearanceSettingsView(settings: settings)
+        case 7: AdvancedSettingsView(settings: settings, controller: controller)
+        default: AboutSettingsView()
+        }
     }
 }
 
@@ -58,7 +102,7 @@ private struct GeneralSettingsView: View {
     @Bindable var settings: HiraSettings
     var body: some View {
         Form {
-            SettingsSection(title: "General") {
+            SettingsSection(title: "Startup and presence") {
                 Toggle("Launch Hira at login", isOn: $settings.launchAtLogin)
                 Text(settings.launchAtLoginStatus).font(.caption).foregroundStyle(.secondary)
                 Toggle("Show Hira in the menu bar", isOn: $settings.showInMenuBar)
@@ -447,7 +491,7 @@ private struct AboutSettingsView: View {
         VStack(spacing: 12) {
             Image(nsImage: NSApplication.shared.applicationIconImage).resizable().frame(width: 96, height: 96)
             Text("Hira").font(.title.bold())
-            Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.6.1") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "20"))")
+            Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.7.0") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "21"))")
             Text("Local-first AI assistant for macOS.").foregroundStyle(.secondary)
             Text("On-device reasoning. Typed, policy-governed capabilities. macOS privacy protections always apply.")
                 .multilineTextAlignment(.center).font(.callout).foregroundStyle(.secondary).frame(maxWidth: 420)

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0 — 2026-12-02
+
+- Added on-device dictation with an audio-reactive voice beam in the command field.
+- Replaced thinking spinners with Thinking Orbs and reorganized Settings into a grouped sidebar with liquid switches.
+
 ## 1.6.1 — 2026-12-02
 
 - Resume a dismissed chat within five seconds. After that, the draft and transcript clear. Basic context and saved memories remain available.

@@ -3,6 +3,7 @@ import Observation
 
 @MainActor @Observable
 final class AgentController {
+    let voice = VoiceInput()
     let settings: HiraSettings
     var prompt = ""
     private(set) var response = ""

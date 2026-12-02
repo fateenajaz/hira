@@ -1,3 +1,4 @@
+import AVFoundation
 import AppKit
 import XCTest
 @testable import Hira
@@ -148,11 +149,26 @@ final class HiraV121CommandSurfaceTests: XCTestCase {
         XCTAssertEqual(window.panel.frame, idle)
     }
 
-    func testTrailingMicrophoneIsDecorativeOnly() {
-        // Hira has no voice input: the glyph is hidden for now, and never a control when shown.
-        XCTAssertFalse(CommandSurfaceLayout.showsTrailingMicrophone)
-        XCTAssertFalse(CommandSurfaceLayout.microphoneIsInteractive)
+    func testDictationStartsIdleAndFitsCapsule() {
+        XCTAssertEqual(VoiceInput().phase, .idle)
         XCTAssertLessThanOrEqual(CommandSurfaceLayout.microphoneSize, CommandSurfaceLayout.capsuleHeight * 0.3)
+    }
+
+    func testVoiceLevelUsesAudioAndCancelledStartStaysIdle() async throws {
+        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 16000, channels: 1))
+        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 8))
+        buffer.frameLength = 8
+        let samples = try XCTUnwrap(buffer.floatChannelData?[0])
+        for index in 0..<8 { samples[index] = 0 }
+        XCTAssertEqual(VoiceInput.level(for: buffer), 0)
+        for index in 0..<8 { samples[index] = 0.125 }
+        XCTAssertEqual(VoiceInput.level(for: buffer), 0.5, accuracy: 0.001)
+        let voice = VoiceInput()
+        voice.start { _ in XCTFail("Cancelled dictation produced text") }
+        voice.cancel()
+        await Task.yield()
+        XCTAssertEqual(voice.phase, .idle)
+        XCTAssertEqual(voice.level, 0)
     }
 
     func testCapsuleGlassIsStaticSoHoverCannotCostIdleCPU() {

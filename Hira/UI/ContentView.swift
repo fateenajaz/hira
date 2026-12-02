@@ -56,7 +56,7 @@ struct CommandSurfaceView: View {
             hasError: controller.errorMessage != nil || controller.taskOrchestrator.errorMessage != nil,
             isThinking: controller.isThinking && controller.reply.isEmpty,
             hasReply: !controller.reply.isEmpty, hasClarification: controller.clarification != nil,
-            hasNotice: controller.notice != nil)
+            hasNotice: controller.notice != nil || controller.voice.message != nil)
     }
 
     private var showsResultSurface: Bool {
@@ -110,7 +110,7 @@ struct CommandSurfaceView: View {
     /// Capsule while idle; the answer card once there is something to show. One surface, one field.
     private var surface: some View {
         let isCard = showsResultSurface
-        return SiriSurface(text: $controller.prompt, focus: $inputFocused, isCard: isCard, transparency: settings.panelTransparency,
+        return SiriSurface(text: $controller.prompt, focus: $inputFocused, isCard: isCard, voice: controller.voice, transparency: settings.panelTransparency,
                            isDisabled: controller.isBusy && !controller.isRunning,
                            onSubmit: submit) {
             // The header spinner marks a streaming answer; while thinking, the thinking row has its own.
@@ -143,6 +143,21 @@ struct CommandSurfaceView: View {
             if !isCard, let collapsed = controller.collapsedResult, controller.prompt.isEmpty {
                 CollapsedResultChip(result: collapsed) { id in controller.undo(transactionID: id) }
             }
+            let voice = controller.voice
+            Button {
+                if voice.phase == .idle {
+                    let draft = controller.prompt
+                    voice.start { words in controller.prompt = draft.isEmpty ? words : draft + " " + words }
+                } else { voice.finish() }
+            } label: {
+                Image(systemName: voice.phase == .idle ? "mic" : "stop.circle.fill")
+                    .font(.system(size: CommandSurfaceLayout.microphoneSize))
+                    .frame(width: 30, height: 32)
+            }
+            .buttonStyle(.plain)
+            .disabled(controller.isBusy || voice.phase == .finishing)
+            .help(voice.phase == .idle ? "Dictate a request" : "Finish dictation")
+            .accessibilityLabel(voice.phase == .idle ? "Start dictation" : "Finish dictation")
         }
     }
 
@@ -173,6 +188,7 @@ struct CommandSurfaceView: View {
                     }
                 }
             }
+            if let message = controller.voice.message { SiriStatusRow(message: message, onDismiss: controller.voice.cancel) }
             if let notice = controller.notice {
                 SiriStatusRow(message: notice, onDismiss: dismissResult)
             }
@@ -286,7 +302,7 @@ struct CommandSurfaceView: View {
     }
 
     private func submit() {
-        guard controller.canRun else { return }
+        guard controller.canRun, controller.voice.phase == .idle else { return }
         Task { await controller.run() }
         focus.clearTextUndo()
     }

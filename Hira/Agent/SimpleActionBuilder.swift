@@ -64,6 +64,7 @@ struct SimpleActionBuilder {
             case .ambiguous(let candidates):
                 return .clarification(question: "Which one should I open?", options: candidates, pending: action, slot: .path)
             case .notFound:
+                if reference.contains("/") { return .reply("I couldn’t find “\(reference)”.") }
                 // Search for it, then open the newest match: still no planner round trip.
                 let search = TaskStep(order: 0, domain: .files, capabilityIdentifier: CapabilityRegistry.search.id,
                                       arguments: .fileQuery((reference as NSString).lastPathComponent))
@@ -85,6 +86,7 @@ struct SimpleActionBuilder {
                                           options: candidates.map { $0 + "/" + name }, pending: pending, slot: .path)
                 }
             }
+            if action.usesDefaultFolderName { path = try await files.keepBothDestination(for: path) }
             return plan([TaskStep(order: 0, domain: .files, capabilityIdentifier: CapabilityRegistry.createFolder.id,
                                   arguments: .fileMutation(.createFolder(path: path)))])
         case .move, .copy:

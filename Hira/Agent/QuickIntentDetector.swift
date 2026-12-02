@@ -328,19 +328,25 @@ enum QuickIntentDetector {
             guard let cleaned else {
                 return QuickRoute(action: RoutedAction(kind: .createFolder), confidence: .high)
             }
-            guard !looksLikeFile(cleaned) || cleaned.contains("/") else { return nil }
             let folder = parent.flatMap(folderName)
             let path = folder.map { $0 == "~" ? cleaned : "\($0)/\(cleaned)" } ?? cleaned
             return QuickRoute(action: RoutedAction(kind: .createFolder, path: path), confidence: .high)
         }
-        if let parts = capture(#"^(?:make|create|add)\s+(?:me\s+)?(?:a\s+|an\s+)?(?:new\s+)?(?:folder|directory)\s+(?:on|in|inside|under|at)\s+(.+?)\s+(?:called|named|titled)\s+(.+)$"#, in: text) {
-            return route(name: parts[1] ?? nil, parent: parts[0] ?? nil)
+        let prefix = #"^(?:make|create|add|new|set up|setup)\s+(?:me\s+)?(?:an?\s+)?(?:new\s+)?(?:folder|directory)"#
+        let inParent = #"\s+(?:on|in|inside|under|at)\s+"#
+        if let parts = capture(prefix + inParent + #"(.+?)\s+(?:called|named|titled)\s+(.+)$"#, in: text) {
+            return route(name: parts[1], parent: parts[0])
         }
-        let location = #"(?:\s+(?:on|in|inside|under|at)\s+(.+))?$"#
-        if let parts = capture(#"^(?:make|create|add|new|set up|setup)\s+(?:me\s+)?(?:a\s+|an\s+)?(?:new\s+)?(?:folder|directory)(?:\s+(?:called|named|titled))?\s+(.+?)"# + location, in: text) {
+        if let parts = capture(prefix + inParent + #"(.+)$"#, in: text),
+           var unnamed = route(name: "untitled folder", parent: parts[0]) {
+            unnamed.action.usesDefaultFolderName = true
+            return unnamed
+        }
+        let location = "(?:" + inParent + "(.+))?$"
+        if let parts = capture(prefix + #"(?:\s+(?:called|named|titled))?\s+(.+?)"# + location, in: text) {
             return route(name: parts[0], parent: parts[1])
         }
-        if capture(#"^(?:make|create|add)\s+(?:me\s+)?(?:a\s+|an\s+)?(?:new\s+)?(?:folder|directory)$"#, in: text) != nil {
+        if capture(prefix + "$", in: text) != nil {
             return route(name: nil, parent: nil)
         }
         if let parts = capture(#"^(?:make|create)\s+(?:me\s+)?(?:a\s+|an\s+)?(?:new\s+)?(.+?)\s+(?:folder|directory)"# + location, in: text),

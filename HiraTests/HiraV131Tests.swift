@@ -100,6 +100,41 @@ final class HiraV131CompletionTests: XCTestCase {
         XCTAssertEqual(freshSettings().completionBehaviour, .collapse, "Collapse is the recommended default")
     }
 
+    func testCreateUnnamedDesktopFolderAndUndoWithoutChangingExistingItems() async throws {
+        let root = try scratchFolder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let desktop = root.appendingPathComponent("Desktop")
+        let existing = desktop.appendingPathComponent("untitled folder")
+        try put("original", at: existing)
+        let settings = freshSettings {
+            $0.filesystemAccessMode = .restricted
+            $0.completionBehaviour = .stayOpen
+        }
+        let hira = AgentController(settings: settings, routingModel: ScriptedModel(),
+                                   initialRestrictedPermissions: [RuntimePermission(root: root, mode: .restricted)])
+        func submit(_ prompt: String) async {
+            hira.prompt = prompt
+            await hira.run()
+            await eventually { !hira.isBusy }
+        }
+        let created = desktop.appendingPathComponent("untitled folder 2")
+        await submit("make a new folder on desktop")
+        var isDirectory: ObjCBool = false
+        XCTAssertTrue(FileManager.default.fileExists(atPath: created.path, isDirectory: &isDirectory) && isDirectory.boolValue)
+        await submit("undo that")
+        XCTAssertFalse(present(created))
+        await submit("create a folder on my Desktop called Receipts")
+        XCTAssertTrue(present(desktop.appendingPathComponent("Receipts")))
+        let kept = desktop.appendingPathComponent("budget.txt")
+        try put("keep", at: kept)
+        for request in ["open Documents/budget.txt", "rename Documents/budget.txt to changed.txt", "delete Documents/budget.txt"] {
+            await submit(request)
+            XCTAssertTrue(hira.reply.contains("couldn’t find"), request)
+            XCTAssertEqual(try String(contentsOf: kept, encoding: .utf8), "keep")
+        }
+        XCTAssertEqual(try String(contentsOf: existing, encoding: .utf8), "original")
+    }
+
     func testStayOpenKeepsTheResultVisible() async throws {
         let root = try scratchFolder()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -242,6 +277,14 @@ final class HiraV131RoutingTests: XCTestCase {
         XCTAssertEqual(detect("create Coursework on my Desktop")?.action.path, "Desktop/Coursework")
         XCTAssertEqual(detect("make a Coursework folder in Documents")?.action.path, "Documents/Coursework")
         XCTAssertEqual(detect("make a new folder")?.action.kind, .createFolder, "No name: asked for, not planned")
+        for phrase in ["make a new folder on desktop", "set up a directory inside my Desktop"] {
+            XCTAssertEqual(detect(phrase)?.action.path, "Desktop/untitled folder")
+            XCTAssertEqual(detect(phrase)?.action.usesDefaultFolderName, true)
+        }
+        for phrase in ["set up a folder on my Desktop named v1.2", "add a folder called v1.2 on the desktop"] {
+            XCTAssertEqual(detect(phrase)?.action.path, "Desktop/v1.2")
+            XCTAssertEqual(detect(phrase)?.action.usesDefaultFolderName, false)
+        }
         let rename = detect("rename this to final.pdf")
         XCTAssertEqual(rename?.action.kind, .rename)
         XCTAssertEqual(rename?.action.path, "Downloads/report.pdf")

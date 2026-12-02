@@ -44,6 +44,7 @@ struct RoutedAction: Equatable, Sendable {
     var nameContains: String?
     var olderThanDays: Int?
     var includeFolders = false
+    var usesDefaultFolderName = false
     var newFolderInSource = false
     var screenshotsOnly = false
     var replaceExisting = false

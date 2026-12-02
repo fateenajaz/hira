@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.1 — 2026-12-03
+
+- Creating an unnamed folder in a specified location uses the next available Finder-style name.
+- Opening, renaming, reading, or deleting a missing explicit path reports the missing item.
+
 ## 1.8.0 — 2026-12-03
 
 - Local Qwen models now run directly in Hira through the bundled llama.cpp runtime.

@@ -28,8 +28,8 @@ extension HiraRuntime {
         let permission = try folders.permission()
         let trimmed = FileService.trimmedFolder(reference)
         if (try? await files.itemExists(trimmed, permission: permission)) == true { return .found(trimmed) }
-        // An explicit absolute path that does not exist is simply not there; never guess by name.
-        if trimmed.hasPrefix("/") { return .notFound }
+        // An explicit path that does not exist is simply not there; never guess by name.
+        if trimmed.contains("/") { return .notFound }
         let name = (trimmed as NSString).lastPathComponent
         let matches = try await files.findItems(named: name, permission: permission)
         let exact = matches.filter { ($0 as NSString).lastPathComponent.caseInsensitiveCompare(name) == .orderedSame }
